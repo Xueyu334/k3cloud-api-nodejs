@@ -1,0 +1,396 @@
+import * as crypto from 'crypto';
+import axios from 'axios';
+import {
+    type BatchSaveResult,
+    type BillAuditParams,
+    type BillBatchSaveParams,
+    type BillDeleteParams,
+    type BillQueryParams,
+    type BillSaveParams,
+    type BillSubmitParams,
+    type BillUnAuditParams,
+    type BillViewParams,
+    type GroupSaveData,
+    type GroupSaveResult,
+    type K3CloudConfig,
+    type LoginResult,
+    type OperatorResult,
+    type SaveResult,
+    type ViewResult,
+    type GroupDeleteData,
+    WebApiResp
+} from './k3cloudtypes';
+
+export class K3CloudClient {
+
+    private config: K3CloudConfig;
+
+    private sessionId: string | null = null;
+
+    constructor(config: K3CloudConfig) {
+        if (!config.appId) {
+            throw new Error('应用ID(AppId)不能为空');
+        }
+        if (!config.appSec) {
+            throw new Error('应用密钥(AppSecret)不能为空');
+        }
+        if (!config.acctId) {
+            throw new Error('账套ID(AcctId)不能为空');
+        }
+        if (!config.userName) {
+            throw new Error('用户名(UserName)不能为空');
+        }
+        this.config = {
+            lcId: 2052,
+            serverUrl: 'https://api.kingdee.com/galaxyapi/',
+            ...config,
+        };
+    }
+
+    // 如果需要，可以为属性添加 Getter 方法来模拟“Setter/Getter”访问，
+    // 但在 TS 中，接口/配置对象中的公共属性通常已足够使用。
+    // 此处我们将用户请求的特定字段存储在 `config` 中。
+
+    public getConfig(): K3CloudConfig {
+        return this.config;
+    }
+
+    /**
+     * 执行 LoginBySign 登录
+     * @returns 登录结果 Promise
+     */
+    public async loginBySign(): Promise<LoginResult> {
+        const url = this.getLoginBySignUrl();
+        const parameters = this.buildLoginBySignParams();
+
+        try {
+            const response = await axios.post(url, { parameters });
+            const result = response.data as LoginResult;
+            if (result.LoginResultType === 1 && result.KDSVCSessionId) {
+                this.sessionId = result.KDSVCSessionId;
+            }
+            return result;
+        } catch (error) {
+            // 如果登录请求本身失败，也应清理已有的（可能是过期的）sessionId
+            this.sessionId = null;
+            throw error;
+        }
+    }
+
+    /**
+     * 获取当前缓存的 SessionId
+     */
+    public getSessionId(): string | null {
+        return this.sessionId;
+    }
+
+    /**
+     * 调用业务接口 (通用方法)
+     * @param serviceName 服务名称，例如 "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.Save"
+     * @param parameters 参数数组
+     * @returns 接口返回结果
+     */
+    public async execute(serviceName: string, parameters: any[]): Promise<any> {
+        const url = this.getServiceUrl(serviceName);
+        const headers: any = {
+            'Content-Type': 'application/json'
+        };
+
+        // 如果没有缓存的 SessionId，先尝试自动登录
+        if (!this.sessionId) {
+            const loginResult = await this.loginBySign();
+            if (loginResult.LoginResultType !== 1 || !loginResult.KDSVCSessionId) {
+                throw new Error("Automatic login failed: " + JSON.stringify(loginResult));
+            }
+        }
+
+        // 再次校验 sessionId 是否存在
+        if (this.sessionId) {
+            headers['kdservice-sessionid'] = this.sessionId;
+        } else {
+            throw new Error("未获取到有效的会话ID，请检查登录配置或网络连接");
+        }
+
+        try {
+            const response = await axios.post(url, { parameters }, { headers });
+            return response.data;
+        } catch (error) {
+            throw error;
+        }
+    }
+
+    /**
+     * 单据查询接口
+     * @param params 查询参数对象
+     * @returns 查询结果 (List<List<Object>>)
+     */
+    public async executeBillQuery<T = any>(params: BillQueryParams): Promise<Array<Array<T>>> {
+        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.ExecuteBillQuery";
+        const parameters = [{
+            FormId: params.FormId,
+            FieldKeys: params.FieldKeys,
+            FilterString: params.FilterString ?? "",
+            OrderString: params.OrderString ?? "",
+            TopRowCount: params.TopRowCount ?? 0,
+            StartRow: params.StartRow ?? 0,
+            Limit: params.Limit ?? 0,
+            SubSystemId: params.SubSystemId ?? ""
+        }];
+
+        return this.execute(serviceName, parameters);
+    }
+
+    /**
+     * 单据查看接口
+     * @param formId 业务对象表单Id
+     * @param params 查看参数对象
+     * @returns 查看结果
+     */
+    public async view<T = any>(formId: string, params: BillViewParams): Promise<WebApiResp<ViewResult<T>>> {
+        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.View";
+        const parameters = [
+            formId,
+            JSON.stringify(params)
+        ];
+
+        const data = await this.execute(serviceName, parameters);
+        return new WebApiResp<ViewResult<T>>(data.Result);
+    }
+
+    /**
+     * 单据删除接口
+     * @param formId 业务对象表单Id
+     * @param params 删除参数对象
+     * @returns 删除结果
+     */
+    public async delete(formId: string, params: BillDeleteParams): Promise<WebApiResp<OperatorResult>> {
+        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.Delete";
+        const parameters = [
+            formId,
+            JSON.stringify(params)
+        ];
+
+        const data = await this.execute(serviceName, parameters);
+        return new WebApiResp<OperatorResult>(data.Result);
+    }
+
+    /**
+     * 单据提交接口
+     * @param formId 业务对象表单Id
+     * @param params 提交参数对象
+     * @returns 提交结果
+     */
+    public async submit(formId: string, params: BillSubmitParams): Promise<WebApiResp<OperatorResult>> {
+        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.Submit";
+        const parameters = [
+            formId,
+            JSON.stringify(params)
+        ];
+
+        const data = await this.execute(serviceName, parameters);
+        return new WebApiResp<OperatorResult>(data.Result);
+    }
+
+    /**
+     * 单据审核接口
+     * @param formId 业务对象表单Id
+     * @param params 审核参数对象
+     * @returns 审核结果
+     */
+    public async audit(formId: string, params: BillAuditParams): Promise<WebApiResp<OperatorResult>> {
+        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.Audit";
+        const parameters = [
+            formId,
+            JSON.stringify(params)
+        ];
+
+        const data = await this.execute(serviceName, parameters);
+        return new WebApiResp<OperatorResult>(data.Result);
+    }
+
+    /**
+     * 批量保存接口
+     * @param formId 业务对象表单Id
+     * @param params 批量保存参数对象
+     * @returns 批量保存结果
+     */
+    public async batchSave(formId: string, params: BillBatchSaveParams): Promise<WebApiResp<BatchSaveResult>> {
+        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.BatchSave";
+
+        // 处理默认值
+        const actualParams: BillBatchSaveParams = {
+            NumberSearch: true,
+            ValidateFlag: true,
+            IsDeleteEntry: true,
+            IsEntryBatchFill: true,
+            IsVerifyBaseDataField: false,
+            IsAutoAdjustField: false,
+            IgnoreInterationFlag: true,
+            IsControlPrecision: false,
+            ValidateRepeatJson: false,
+            ...params
+        };
+
+        const parameters = [
+            formId,
+            JSON.stringify(actualParams)
+        ];
+
+        const data = await this.execute(serviceName, parameters);
+        // 注意：BatchSave 返回的结构中，外层 Result 下面直接是 ResponseStatus 和 NeedReturnData
+        // data.Result 就是 BatchSaveResult 结构
+        return new WebApiResp<BatchSaveResult>(data.Result);
+    }
+
+    /**
+     * 单个保存接口
+     * @param formId 业务对象表单Id
+     * @param params 保存参数对象
+     * @returns 保存结果
+     */
+    public async save(formId: string, params: BillSaveParams): Promise<WebApiResp<SaveResult>> {
+        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.Save";
+
+        // 处理默认值
+        const actualParams: BillSaveParams = {
+            IsDeleteEntry: true,
+            IsVerifyBaseDataField: false,
+            IsEntryBatchFill: true,
+            ValidateFlag: true,
+            NumberSearch: true,
+            IsAutoAdjustField: false,
+            IgnoreInterationFlag: true,
+            IsControlPrecision: false,
+            ValidateRepeatJson: false,
+            ...params
+        };
+
+        const parameters = [
+            formId,
+            JSON.stringify(actualParams)
+        ];
+
+        const data = await this.execute(serviceName, parameters);
+        return new WebApiResp<SaveResult>(data.Result);
+    }
+
+    /**
+     * 单据反审核接口
+     * @param formId 业务对象表单Id
+     * @param params 反审核参数对象
+     * @returns 反审核结果
+     */
+    public async unAudit(formId: string, params: BillUnAuditParams): Promise<WebApiResp<OperatorResult>> {
+        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.UnAudit";
+        const parameters = [
+            formId,
+            JSON.stringify(params)
+        ];
+
+        const data = await this.execute(serviceName, parameters);
+        return new WebApiResp<OperatorResult>(data.Result);
+    }
+
+    /**
+     * 物料分组保存接口
+     * @param formId 业务对象表单Id
+     * @param data 分组数据对象
+     * @returns 保存结果
+     */
+    public async groupSave(formId: string, data: GroupSaveData): Promise<WebApiResp<GroupSaveResult>> {
+        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.GroupSave";
+        const parameters = [
+            formId,
+            JSON.stringify(data)
+        ];
+
+        const result = await this.execute(serviceName, parameters);
+        return new WebApiResp<GroupSaveResult>(result.Result);
+    }
+
+    /**
+     * 物料分组删除接口
+     * @param data 分组删除数据对象
+     * @returns 删除结果
+     */
+    public async groupDelete(data: GroupDeleteData): Promise<WebApiResp<OperatorResult>> {
+        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.GroupDelete";
+        const parameters = [
+            JSON.stringify(data)
+        ];
+
+        const result = await this.execute(serviceName, parameters);
+        return new WebApiResp<OperatorResult>(result.Result);
+    }
+
+    /**
+     * 构建 LoginBySign 接口的参数
+     * @returns 登录参数数组
+     */
+    public buildLoginBySignParams(): any[] {
+        const timestamp = Math.floor(Date.now() / 1000).toString();
+        const { acctId, userName, appId, appSec, lcId } = this.config;
+
+        const signArray = [acctId, userName, appId, appSec, timestamp];
+        const sign = this.getSha256(signArray);
+
+        // 参数依次为账套ID、用户名、应用ID、时间戳、签名信息、语言ID
+        return [acctId, userName, appId, timestamp, sign, lcId || 2052];
+    }
+
+    /**
+     * 获取 LoginBySign 接口的完整 URL
+     * @returns 接口 URL
+     */
+    public getLoginBySignUrl(): string {
+        return this.getServiceUrl("Kingdee.BOS.WebApi.ServicesStub.AuthService.LoginBySign");
+    }
+
+    /**
+     * 从完整的 URL 中提取路径部分。
+     *
+     * 例如：输入 "https://example.com/api/v1/resource"，输出 "/api/v1/resource"。
+     * 如果 URL 不包含路径（例如 "https://example.com"），则返回原 URL。
+     *
+     * @param url 完整的 URL 字符串
+     * @returns 提取出的路径部分，如果提取失败则返回原 URL
+     */
+    protected getUrlPath(url: string): string {
+        if (url.startsWith("http")) {
+            // 从第 10 个字符开始查找 '/'，跳过协议头 'http://' 或 'https://'
+            const index = url.indexOf("/", 10);
+            return index > -1 ? url.substring(index) : url;
+        } else {
+            return url;
+        }
+    }
+
+    /**
+     * 获取服务接口的完整 URL
+     * @param serviceName 服务名称
+     * @returns 完整 URL
+     */
+    private getServiceUrl(serviceName: string): string {
+        let url = this.config.serverUrl || "";
+        if (!url.endsWith("/")) {
+            url += "/";
+        }
+        return url + serviceName + ".common.kdsvc";
+    }
+
+    /**
+     * 生成 SHA256 签名
+     * @param params 待签名的参数数组
+     * @returns 签名字符串
+     */
+    private getSha256(params: string[]): string {
+        // 将数组排序
+        params.sort();
+
+        const hash = crypto.createHash('sha256');
+        for (const param of params) {
+            hash.update(param, 'utf8');
+        }
+        return hash.digest('hex');
+    }
+}

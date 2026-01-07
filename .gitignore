@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+package-lock.json
+# Yarn
+yarn.lock
+yarn-error.log
+
+# Build output
+dist/
+build/
+*.tgz
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+*.iml
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# System
+.DS_Store
+Thumbs.db
+
+# Project specific
+.npmrc
+
+
+src/demo.ts
