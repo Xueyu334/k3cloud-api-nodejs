@@ -1,5 +1,5 @@
 import * as crypto from 'crypto';
-import axios from 'axios';
+import axios, { AxiosError } from 'axios';
 import {
     type BatchSaveResult,
     type BillAuditParams,
@@ -89,6 +89,7 @@ export class K3CloudClient {
      * @param serviceName 服务名称，例如 "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.Save"
      * @param parameters 参数数组
      * @returns 接口返回结果
+     * @throws {Error} 网络错误或业务错误
      */
     public async execute(serviceName: string, parameters: any[]): Promise<any> {
         const url = this.getServiceUrl(serviceName);
@@ -100,7 +101,7 @@ export class K3CloudClient {
         if (!this.sessionId) {
             const loginResult = await this.loginBySign();
             if (loginResult.LoginResultType !== 1 || !loginResult.KDSVCSessionId) {
-                throw new Error("Automatic login failed: " + JSON.stringify(loginResult));
+                throw new Error("自动登录失败: " + JSON.stringify(loginResult));
             }
         }
 
@@ -115,6 +116,40 @@ export class K3CloudClient {
             const response = await axios.post(url, { parameters }, { headers });
             return response.data;
         } catch (error) {
+            // 区分错误类型并提供详细的错误信息
+            if (axios.isAxiosError(error)) {
+                const axiosError = error as AxiosError;
+
+                // 网络错误（无响应）
+                if (!axiosError.response) {
+                    if (axiosError.code === 'ECONNABORTED') {
+                        throw new Error(`[网络错误] 请求超时: ${url}`);
+                    } else if (axiosError.code === 'ENOTFOUND' || axiosError.code === 'ECONNREFUSED') {
+                        throw new Error(`[网络错误] 无法连接到服务器: ${url}，请检查服务器地址是否正确`);
+                    } else {
+                        throw new Error(`[网络错误] ${axiosError.message}`);
+                    }
+                }
+
+                // HTTP 错误（有响应但状态码异常）
+                const status = axiosError.response.status;
+                const responseData = axiosError.response.data;
+
+                if (status === 401 || status === 403) {
+                    // 认证或权限错误，清除 sessionId 以便下次重新登录
+                    this.sessionId = null;
+                    throw new Error(`[认证错误] HTTP ${status}: 会话已过期或无权限访问，请重新登录`);
+                } else if (status >= 500) {
+                    throw new Error(`[服务器错误] HTTP ${status}: K3Cloud 服务器内部错误，响应: ${JSON.stringify(responseData)}`);
+                } else if (status >= 400) {
+                    throw new Error(`[请求错误] HTTP ${status}: 请求参数错误，响应: ${JSON.stringify(responseData)}`);
+                }
+
+                // 其他 HTTP 错误
+                throw new Error(`[HTTP错误] HTTP ${status}: ${JSON.stringify(responseData)}`);
+            }
+
+            // 非 Axios 错误（如程序逻辑错误）
             throw error;
         }
     }
