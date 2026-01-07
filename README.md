@@ -116,6 +116,45 @@ if (result.isSuccessfully()) {
 }
 ```
 
+### 单据暂存 (Draft)
+
+暂存单个单据（草稿状态）。
+
+```typescript
+import type { BillSaveParams } from '@rich-rain/k3cloud';
+
+const draftParams: BillSaveParams = {
+    Model: {
+        FMATERIALID: 0,                         // 内码，新增时为0
+        FCreateOrgId: { FNumber: "100" },       // 创建组织
+        FUseOrgId: { FNumber: "100" },          // 使用组织
+        FNumber: "MAT001",                      // 物料编码
+        FName: "测试物料",                       // 物料名称
+        FSpecification: "规格型号",              // 规格
+        // ... 其他字段
+    },
+    NeedReturnFields: ["FMATERIALID", "FNumber"], // 需要返回的字段（可选）
+    IsDeleteEntry: true,                        // 是否删除已存在的分录（可选，默认true）
+    ValidateFlag: true,                         // 是否验证数据合法性（可选，默认true）
+    NumberSearch: true                          // 是否用编码搜索基础资料（可选，默认true）
+};
+
+const result = await client.draft("BD_MATERIAL", draftParams);
+
+if (result.isSuccessfully()) {
+    console.log("暂存成功！");
+    console.log("内码:", result.Result.Id);
+    console.log("编码:", result.Result.Number);
+} else {
+    console.error("暂存失败:", result.getErrorMessage());
+}
+```
+
+**说明：**
+- 暂存接口与保存接口参数完全一致，使用 `BillSaveParams` 类型
+- 暂存的单据为草稿状态，可以继续编辑
+- 暂存后可以通过保存接口正式保存
+
 ### 单据保存 (Save)
 
 保存单个单据。

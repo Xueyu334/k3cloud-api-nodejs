@@ -310,6 +310,38 @@ export class K3CloudClient {
     }
 
     /**
+     * 单据暂存接口
+     * @param formId 业务对象表单Id
+     * @param params 暂存参数对象（与保存参数一致）
+     * @returns 暂存结果
+     */
+    public async draft(formId: string, params: BillSaveParams): Promise<WebApiResp<SaveResult>> {
+        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.Draft";
+
+        // 处理默认值（与 save 方法保持一致）
+        const actualParams: BillSaveParams = {
+            IsDeleteEntry: true,
+            IsVerifyBaseDataField: false,
+            IsEntryBatchFill: true,
+            ValidateFlag: true,
+            NumberSearch: true,
+            IsAutoAdjustField: false,
+            IgnoreInterationFlag: true,
+            IsControlPrecision: false,
+            ValidateRepeatJson: false,
+            ...params
+        };
+
+        const parameters = [
+            formId,
+            JSON.stringify(actualParams)
+        ];
+
+        const data = await this.execute(serviceName, parameters);
+        return new WebApiResp<SaveResult>(data.Result);
+    }
+
+    /**
      * 单据反审核接口
      * @param formId 业务对象表单Id
      * @param params 反审核参数对象
