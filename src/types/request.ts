@@ -488,3 +488,34 @@ export interface K3CloudConfig {
      */
     orgNum?: string;
 }
+
+/**
+ * 可用预算查询参数
+ */
+export interface BudgetQueryParams {
+    /**
+     * 单据编号
+     */
+    BillNo?: string;
+    /**
+     * 控制单据标识
+     */
+    FormID: string;
+    /**
+     * 预算可用余额查询选项
+     */
+    QueryOption: {
+        /**
+         * 包含已提交未审核的单据
+         */
+        ContianSubmitBill?: boolean;
+        /**
+         * 包含已保存的实际执行单据
+         */
+        ContianSaveReport?: boolean;
+        /**
+         * 仅显示有效的预算控制规则
+         */
+        OnlyShowEffectCtrlRule?: boolean;
+    };
+}

@@ -1,5 +1,5 @@
 import * as crypto from 'crypto';
-import axios, { AxiosError } from 'axios';
+import axios, {AxiosError} from 'axios';
 import {
     type BatchSaveResult,
     type BillAuditParams,
@@ -10,6 +10,9 @@ import {
     type BillSubmitParams,
     type BillUnAuditParams,
     type BillViewParams,
+    type BudgetBalanceQueryResult,
+    type BudgetQueryParams,
+    type GroupDeleteData,
     type GroupSaveData,
     type GroupSaveResult,
     type K3CloudConfig,
@@ -17,7 +20,6 @@ import {
     type OperatorResult,
     type SaveResult,
     type ViewResult,
-    type GroupDeleteData,
     WebApiResp
 } from './k3cloudtypes';
 
@@ -64,7 +66,7 @@ export class K3CloudClient {
         const parameters = this.buildLoginBySignParams();
 
         try {
-            const response = await axios.post(url, { parameters });
+            const response = await axios.post(url, {parameters});
             const result = response.data as LoginResult;
             if (result.LoginResultType === 1 && result.KDSVCSessionId) {
                 this.sessionId = result.KDSVCSessionId;
@@ -113,7 +115,7 @@ export class K3CloudClient {
         }
 
         try {
-            const response = await axios.post(url, { parameters }, { headers });
+            const response = await axios.post(url, {parameters}, {headers});
             return response.data;
         } catch (error) {
             // 区分错误类型并提供详细的错误信息
@@ -391,12 +393,25 @@ export class K3CloudClient {
     }
 
     /**
+     * 可用预算查询接口
+     * @param params 可用预算查询参数
+     * @returns 预算平衡结果
+     */
+    public async queryBudgetBalance(params: BudgetQueryParams): Promise<BudgetBalanceQueryResult> {
+        const serviceName = "Kingdee.K3.FIN.BM.App.Core.WebAPI.BudgetWebAPI.GetBudgetBalance, Kingdee.K3.FIN.BM.App.Core";
+        const parameters = [
+            params
+        ];
+        return await this.execute(serviceName, parameters);
+    }
+
+    /**
      * 构建 LoginBySign 接口的参数
      * @returns 登录参数数组
      */
     public buildLoginBySignParams(): any[] {
         const timestamp = Math.floor(Date.now() / 1000).toString();
-        const { acctId, userName, appId, appSec, lcId } = this.config;
+        const {acctId, userName, appId, appSec, lcId} = this.config;
 
         const signArray = [acctId, userName, appId, appSec, timestamp];
         const sign = this.getSha256(signArray);
