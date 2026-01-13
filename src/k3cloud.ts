@@ -431,10 +431,18 @@ export class K3CloudClient {
                 "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.ExecuteBillQuery",
                 [heartbeat]
             );
+            // 情况1：正常业务返回 [["CNY"]] 或类似二维数组，认为 session 有效
+            if (Array.isArray(resp) && Array.isArray(resp[0]) && typeof resp[0][0] === 'string') {
+                return true;
+            }
+            // 情况2：尝试解析 MsgCode
             const raw = resp?.[0]?.[0]?.Result?.ResponseStatus?.MsgCode;
-            const msgCode = Number(raw);
-            // MsgCode == 1 => 未登录 / 会话失效
-            return msgCode !== 1;
+            // 只有当明确等于 1（字符串或数字）时才认为失效
+            if (raw === 1 || raw === '1') {
+                return false;
+            }
+            // 其他情况（没 MsgCode / 结构变化 / MsgCode 非 1） → 认为有效
+            return true;
         } catch (e) {
             if (axios.isAxiosError(e)) {
                 throw new Error('Session 校验网络异常', {cause: e});
