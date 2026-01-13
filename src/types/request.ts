@@ -459,6 +459,11 @@ export interface K3CloudConfig {
     serverUrl?: string;
 
     /**
+     * axios 请求超时时间（毫秒），默认 60000（60秒）
+     */
+    axiosTimeout?: number;
+
+    /**
      * 第三方系统登录授权的账套ID
      */
     acctId: string;

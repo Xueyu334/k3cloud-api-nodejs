@@ -29,6 +29,8 @@ export class K3CloudClient {
 
     private sessionId: string | null = null;
 
+    private loginPromise: Promise<LoginResult> | null = null;
+
     constructor(config: K3CloudConfig) {
         if (!config.appId) {
             throw new Error('应用ID(AppId)不能为空');
@@ -45,6 +47,7 @@ export class K3CloudClient {
         this.config = {
             lcId: 2052,
             serverUrl: 'https://api.kingdee.com/galaxyapi/',
+            axiosTimeout: 60_000,
             ...config,
         };
     }
@@ -66,7 +69,11 @@ export class K3CloudClient {
         const parameters = this.buildLoginBySignParams();
 
         try {
-            const response = await axios.post(url, {parameters});
+            const response = await axios.post(
+                url,
+                {parameters},
+                {timeout: this.config.axiosTimeout ?? 60_000}
+            );
             const result = response.data as LoginResult;
             if (result.LoginResultType === 1 && result.KDSVCSessionId) {
                 this.sessionId = result.KDSVCSessionId;
@@ -94,66 +101,8 @@ export class K3CloudClient {
      * @throws {Error} 网络错误或业务错误
      */
     public async execute(serviceName: string, parameters: any[]): Promise<any> {
-        const url = this.getServiceUrl(serviceName);
-        const headers: any = {
-            'Content-Type': 'application/json'
-        };
-
-        // 如果没有缓存的 SessionId，先尝试自动登录
-        if (!this.sessionId) {
-            const loginResult = await this.loginBySign();
-            if (loginResult.LoginResultType !== 1 || !loginResult.KDSVCSessionId) {
-                throw new Error("自动登录失败: " + JSON.stringify(loginResult));
-            }
-        }
-
-        // 再次校验 sessionId 是否存在
-        if (this.sessionId) {
-            headers['kdservice-sessionid'] = this.sessionId;
-        } else {
-            throw new Error("未获取到有效的会话ID，请检查登录配置或网络连接");
-        }
-
-        try {
-            const response = await axios.post(url, {parameters}, {headers});
-            return response.data;
-        } catch (error) {
-            // 区分错误类型并提供详细的错误信息
-            if (axios.isAxiosError(error)) {
-                const axiosError = error as AxiosError;
-
-                // 网络错误（无响应）
-                if (!axiosError.response) {
-                    if (axiosError.code === 'ECONNABORTED') {
-                        throw new Error(`[网络错误] 请求超时: ${url}`);
-                    } else if (axiosError.code === 'ENOTFOUND' || axiosError.code === 'ECONNREFUSED') {
-                        throw new Error(`[网络错误] 无法连接到服务器: ${url}，请检查服务器地址是否正确`);
-                    } else {
-                        throw new Error(`[网络错误] ${axiosError.message}`);
-                    }
-                }
-
-                // HTTP 错误（有响应但状态码异常）
-                const status = axiosError.response.status;
-                const responseData = axiosError.response.data;
-
-                if (status === 401 || status === 403) {
-                    // 认证或权限错误，清除 sessionId 以便下次重新登录
-                    this.sessionId = null;
-                    throw new Error(`[认证错误] HTTP ${status}: 会话已过期或无权限访问，请重新登录`);
-                } else if (status >= 500) {
-                    throw new Error(`[服务器错误] HTTP ${status}: K3Cloud 服务器内部错误，响应: ${JSON.stringify(responseData)}`);
-                } else if (status >= 400) {
-                    throw new Error(`[请求错误] HTTP ${status}: 请求参数错误，响应: ${JSON.stringify(responseData)}`);
-                }
-
-                // 其他 HTTP 错误
-                throw new Error(`[HTTP错误] HTTP ${status}: ${JSON.stringify(responseData)}`);
-            }
-
-            // 非 Axios 错误（如程序逻辑错误）
-            throw error;
-        }
+        await this.ensureLogin();
+        return this.executeRaw(serviceName, parameters);
     }
 
     /**
@@ -415,7 +364,6 @@ export class K3CloudClient {
 
         const signArray = [acctId, userName, appId, appSec, timestamp];
         const sign = this.getSha256(signArray);
-
         // 参数依次为账套ID、用户名、应用ID、时间戳、签名信息、语言ID
         return [acctId, userName, appId, timestamp, sign, lcId || 2052];
     }
@@ -448,6 +396,147 @@ export class K3CloudClient {
     }
 
     /**
+     * 检查当前会话是否仍然有效。
+     * 通过发送一个心跳请求来验证会话的有效性。如果请求成功且返回的状态码不是1，则认为会话仍然有效。
+     * 如果请求失败或返回的状态码是1，则认为会话无效。
+     * @returns {Promise<boolean>} 一个布尔值，表示会话是否仍然有效。
+     */
+    private async isSessionStillValid(): Promise<boolean> {
+        try {
+            const heartbeat = {
+                FormId: 'BD_Currency',
+                FieldKeys: 'FCODE',
+                FilterString: " FNUMBER='PRE001' ",
+                TopRowCount: 0,
+                StartRow: 0,
+                Limit: 0
+            };
+            const resp = await this.executeRaw(
+                "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.ExecuteBillQuery",
+                [heartbeat]
+            );
+            const raw = resp?.[0]?.[0]?.Result?.ResponseStatus?.MsgCode;
+            const msgCode = Number(raw);
+            // MsgCode == 1 => 未登录 / 会话失效
+            return msgCode !== 1;
+        } catch (e) {
+            if (axios.isAxiosError(e)) {
+                throw new Error('Session 校验网络异常', {cause: e});
+            }
+            throw new Error('Session 校验返回结构异常', {cause: e});
+        }
+    }
+
+    /**
+     * 执行一次登录操作，确保登录过程只被触发一次。
+     * 如果登录操作已经在进行中，则直接返回该操作的 Promise。
+     * 登录成功后，会检查登录结果类型和会话 ID，若不符合预期则抛出错误。
+     * @returns {Promise<void>} 登录操作的 Promise，登录成功时不返回任何值，失败时抛出错误。
+     */
+    private async loginOnce(): Promise<void> {
+        if (!this.loginPromise) {
+            this.loginPromise = (async () => {
+                try {
+                    const result = await this.loginBySign();
+                    if (result.LoginResultType !== 1 || !result.KDSVCSessionId) {
+                        throw new Error('自动登录失败: ' + JSON.stringify(result));
+                    }
+                    this.sessionId = result.KDSVCSessionId;
+                    return result;
+                } catch (e) {
+                    this.sessionId = null;
+                    throw e;
+                }
+            })().finally(() => {
+                this.loginPromise = null;
+            });
+        }
+        await this.loginPromise;
+    }
+
+    /**
+     * 确保用户已登录。如果当前没有有效的会话，则尝试重新登录。
+     * 如果会话无效或检查会话时发生错误，也会强制重新登录。
+     * @return {Promise<void>} 无返回值，仅确保用户已登录。
+     */
+    private async ensureLogin(): Promise<void> {
+        if (!this.sessionId) {
+            console.debug('[K3Cloud] no session, login');
+            await this.loginOnce();
+            return;
+        }
+        let valid: boolean;
+        try {
+            valid = await this.isSessionStillValid();
+        } catch (e) {
+            console.warn('[K3Cloud] session check error, force relogin', e);
+            valid = false;
+        }
+        if (!valid) {
+            console.debug('[K3Cloud] session invalid, relogin');
+            this.sessionId = null;
+            await this.loginOnce();
+        }
+    }
+
+    /**
+     * 执行原始服务调用。
+     *
+     * 此方法通过 HTTP POST 请求向指定的服务发送参数，并返回服务的响应数据。
+     * 它会根据当前的 sessionId 设置请求头，以确保请求的认证和授权。
+     *
+     * @param {string} serviceName - 要调用的服务名称。
+     * @param {any[]} parameters - 要传递给服务的参数数组。
+     * @return {Promise<any>} - 服务返回的响应数据。
+     */
+    private async executeRaw(serviceName: string, parameters: any[]): Promise<any> {
+        const url = this.getServiceUrl(serviceName);
+        const headers: any = {
+            'Content-Type': 'application/json',
+        };
+        if (this.sessionId) {
+            headers['kdservice-sessionid'] = this.sessionId;
+        }
+        try {
+            const response = await axios.post(url, {parameters},
+                {
+                    headers,
+                    timeout: this.config.axiosTimeout ?? 60_000
+                }
+            );
+            return response.data;
+        } catch (error) {
+            if (axios.isAxiosError(error)) {
+                const axiosError = error as AxiosError;
+                // 网络错误（无响应）
+                if (!axiosError.response) {
+                    if (axiosError.code === 'ECONNABORTED') {
+                        throw new Error(`[网络错误] 请求超时: ${url}`);
+                    }
+                    if (axiosError.code === 'ENOTFOUND' || axiosError.code === 'ECONNREFUSED') {
+                        throw new Error(`[网络错误] 无法连接到服务器: ${url}`);
+                    }
+                    throw new Error(`[网络错误] ${axiosError.message}`);
+                }
+                const status = axiosError.response.status;
+                const responseData = axiosError.response.data;
+                if (status === 401 || status === 403) {
+                    this.sessionId = null;
+                    throw new Error(`[认证错误] HTTP ${status}: 会话已过期或无权限访问`);
+                }
+                if (status >= 500) {
+                    throw new Error(`[服务器错误] HTTP ${status}: ${JSON.stringify(responseData)}`);
+                }
+                if (status >= 400) {
+                    throw new Error(`[请求错误] HTTP ${status}: ${JSON.stringify(responseData)}`);
+                }
+                throw new Error(`[HTTP错误] HTTP ${status}: ${JSON.stringify(responseData)}`);
+            }
+            throw error;
+        }
+    }
+
+    /**
      * 获取服务接口的完整 URL
      * @param serviceName 服务名称
      * @returns 完整 URL
@@ -468,7 +557,6 @@ export class K3CloudClient {
     private getSha256(params: string[]): string {
         // 将数组排序
         params.sort();
-
         const hash = crypto.createHash('sha256');
         for (const param of params) {
             hash.update(param, 'utf8');
