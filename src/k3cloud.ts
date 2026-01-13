@@ -25,10 +25,26 @@ import {
 
 export class K3CloudClient {
 
-    private config: K3CloudConfig;
+    private lastSessionCheckAt = 0;
 
+    /**
+     * K3CloudConfig 是一个配置对象，用于存储与 K3 Cloud 系统相关的配置信息。
+     * 这些配置信息可能包括连接信息、认证凭据、系统参数等，用于在应用程序中与 K3 Cloud 系统进行交互。
+     */
+    private readonly config: K3CloudConfig;
+
+    /**
+     * 当前会话的唯一标识符，用于跟踪用户会话。
+     * 如果用户未登录或未建立会话，则该值为 null。
+     * @type {string | null}
+     */
     private sessionId: string | null = null;
 
+    /**
+     * 当前登录操作的 Promise 对象，用于跟踪登录状态。
+     * 如果当前没有正在进行的登录操作，则为 null。
+     * @type {Promise<LoginResult> | null}
+     */
     private loginPromise: Promise<LoginResult> | null = null;
 
     constructor(config: K3CloudConfig) {
@@ -455,6 +471,23 @@ export class K3CloudClient {
     }
 
     /**
+     * 判断是否应该检查会话状态。
+     * 该方法通过比较当前时间和上次检查会话的时间来决定是否需要再次检查会话状态。
+     * 如果当前时间与上次检查时间的差值小于设定的间隔时间（30秒），则返回false，表示不需要检查。
+     * 否则，更新上次检查时间为当前时间，并返回true，表示需要检查。
+     * @return {boolean} 是否应该检查会话状态
+     */
+    private shouldCheckSession(): boolean {
+        const interval = this.config.sessionCheckIntervalMs ?? 30_000;
+        const now = Date.now();
+        if (now - this.lastSessionCheckAt < interval) {
+            return false;
+        }
+        this.lastSessionCheckAt = now;
+        return true;
+    }
+
+    /**
      * 确保用户已登录。如果当前没有有效的会话，则尝试重新登录。
      * 如果会话无效或检查会话时发生错误，也会强制重新登录。
      * @return {Promise<void>} 无返回值，仅确保用户已登录。
@@ -463,6 +496,10 @@ export class K3CloudClient {
         if (!this.sessionId) {
             console.debug('[K3Cloud] no session, login');
             await this.loginOnce();
+            return;
+        }
+        //不是每次都打心跳
+        if (!this.shouldCheckSession()) {
             return;
         }
         let valid: boolean;

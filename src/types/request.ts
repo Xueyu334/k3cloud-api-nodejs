@@ -492,6 +492,12 @@ export interface K3CloudConfig {
      * 组织编码，启用多组织时配置对应的组织编码才有效
      */
     orgNum?: string;
+
+    /**
+     * 检查会话状态的时间间隔（以毫秒为单位）。此值决定了系统多久检查一次会话的有效性或状态。
+     * 例如，如果设置为 30000，系统将每 30 秒检查一次会话状态。
+     */
+    sessionCheckIntervalMs?: number;
 }
 
 /**
