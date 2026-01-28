@@ -23,6 +23,13 @@ import {
     WebApiResp
 } from './k3cloudtypes';
 
+/**
+ * K3CloudClient 是一个用于与金蝶云 K3 Cloud 系统进行交互的客户端类。
+ * 该客户端封装了登录、会话管理以及各种业务接口调用功能，支持单据查询、查看、删除、提交、审核、保存和暂存等操作。
+ * 客户端内部维护了一个会话状态，并在每次请求前确保已登录，以保证请求的有效性。
+ *
+ * @author xue yu <xueyuxe@163.com>
+ */
 export class K3CloudClient {
 
     private lastSessionCheckAt = 0;
@@ -68,10 +75,11 @@ export class K3CloudClient {
         };
     }
 
-    // 如果需要，可以为属性添加 Getter 方法来模拟“Setter/Getter”访问，
-    // 但在 TS 中，接口/配置对象中的公共属性通常已足够使用。
-    // 此处我们将用户请求的特定字段存储在 `config` 中。
 
+    /**
+     * 获取配置信息
+     * @return 返回当前的K3Cloud配置对象
+     */
     public getConfig(): K3CloudConfig {
         return this.config;
     }
