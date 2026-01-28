@@ -452,6 +452,16 @@ export interface GroupDeleteData {
     GroupPkIds: string;
 }
 
+/**
+ * 切换组织上下文参数
+ */
+export interface SwitchOrgParams {
+    /**
+     * 组织编码
+     */
+    OrgNumber: string;
+}
+
 export interface K3CloudConfig {
     /**
      * 服务Url地址

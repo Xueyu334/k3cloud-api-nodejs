@@ -91,6 +91,7 @@ console.log(`查询成功，共 ${materials.length} 条记录`);
 | `delete()` | 单据删除 |
 | `groupSave()` | 分组保存（如物料分组） |
 | `groupDelete()` | 分组删除 |
+| `switchOrg()` | 切换组织上下文 |
 | `queryBudgetBalance()` | 预算余额查询 |
 
 ## 🔍 常用接口示例
@@ -194,6 +195,20 @@ const deleteData: GroupDeleteData = {
 
 await client.groupSave('BD_MATERIAL', groupData);
 await client.groupDelete(deleteData);
+```
+
+### 切换组织上下文 (SwitchOrg)
+
+```typescript
+import type { SwitchOrgParams } from '@rich-rain/k3cloud';
+
+const params: SwitchOrgParams = { OrgNumber: '102' };
+const result = await client.switchOrg(params);
+if (result.isSuccessfully()) {
+  console.log('切换成功');
+} else {
+  console.error('切换失败:', result.getErrorMessage());
+}
 ```
 
 ### 预算余额查询 (QueryBudgetBalance)

@@ -19,6 +19,7 @@ import {
     type LoginResult,
     type OperatorResult,
     type SaveResult,
+    type SwitchOrgParams,
     type ViewResult,
     WebApiResp
 } from './k3cloudtypes';
@@ -359,6 +360,21 @@ export class K3CloudClient {
         const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.GroupDelete";
         const parameters = [
             this.safeStringify(data)
+        ];
+
+        const result = await this.execute(serviceName, parameters);
+        return new WebApiResp<OperatorResult>(result.Result);
+    }
+
+    /**
+     * 切换组织上下文接口
+     * @param params 组织切换参数
+     * @returns 切换结果
+     */
+    public async switchOrg(params: SwitchOrgParams): Promise<WebApiResp<OperatorResult>> {
+        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.SwitchOrg";
+        const parameters = [
+            params
         ];
 
         const result = await this.execute(serviceName, parameters);
