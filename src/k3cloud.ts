@@ -152,7 +152,7 @@ export class K3CloudClient {
         const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.View";
         const parameters = [
             formId,
-            JSON.stringify(params)
+            this.safeStringify(params)
         ];
 
         const data = await this.execute(serviceName, parameters);
@@ -169,7 +169,7 @@ export class K3CloudClient {
         const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.Delete";
         const parameters = [
             formId,
-            JSON.stringify(params)
+            this.safeStringify(params)
         ];
 
         const data = await this.execute(serviceName, parameters);
@@ -186,7 +186,7 @@ export class K3CloudClient {
         const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.Submit";
         const parameters = [
             formId,
-            JSON.stringify(params)
+            this.safeStringify(params)
         ];
 
         const data = await this.execute(serviceName, parameters);
@@ -203,7 +203,7 @@ export class K3CloudClient {
         const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.Audit";
         const parameters = [
             formId,
-            JSON.stringify(params)
+            this.safeStringify(params)
         ];
 
         const data = await this.execute(serviceName, parameters);
@@ -235,7 +235,7 @@ export class K3CloudClient {
 
         const parameters = [
             formId,
-            JSON.stringify(actualParams)
+            this.safeStringify(actualParams)
         ];
 
         const data = await this.execute(serviceName, parameters);
@@ -269,7 +269,7 @@ export class K3CloudClient {
 
         const parameters = [
             formId,
-            JSON.stringify(actualParams)
+            this.safeStringify(actualParams)
         ];
 
         const data = await this.execute(serviceName, parameters);
@@ -301,7 +301,7 @@ export class K3CloudClient {
 
         const parameters = [
             formId,
-            JSON.stringify(actualParams)
+            this.safeStringify(actualParams)
         ];
 
         const data = await this.execute(serviceName, parameters);
@@ -318,7 +318,7 @@ export class K3CloudClient {
         const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.UnAudit";
         const parameters = [
             formId,
-            JSON.stringify(params)
+            this.safeStringify(params)
         ];
 
         const data = await this.execute(serviceName, parameters);
@@ -335,7 +335,7 @@ export class K3CloudClient {
         const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.GroupSave";
         const parameters = [
             formId,
-            JSON.stringify(data)
+            this.safeStringify(data)
         ];
 
         const result = await this.execute(serviceName, parameters);
@@ -350,7 +350,7 @@ export class K3CloudClient {
     public async groupDelete(data: GroupDeleteData): Promise<WebApiResp<OperatorResult>> {
         const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.GroupDelete";
         const parameters = [
-            JSON.stringify(data)
+            this.safeStringify(data)
         ];
 
         const result = await this.execute(serviceName, parameters);
@@ -408,6 +408,22 @@ export class K3CloudClient {
             return index > -1 ? url.substring(index) : url;
         } else {
             return url;
+        }
+    }
+
+
+    /**
+     * 安全地将对象转换为JSON字符串
+     *
+     * @param obj 需要序列化的对象
+     * @return 序列化后的JSON字符串
+     */
+    private safeStringify(obj: any): string {
+        try {
+            return JSON.stringify(obj);
+        } catch (e) {
+            const message = e instanceof Error ? e.message : String(e);
+            throw new Error(`参数序列化失败: ${message}`);
         }
     }
 
@@ -565,6 +581,9 @@ export class K3CloudClient {
                 }
                 const status = axiosError.response.status;
                 const responseData = axiosError.response.data;
+                if (status === 429) {
+                    throw new Error(`[限流错误] 请求过于频繁，请稍后重试`);
+                }
                 if (status === 401 || status === 403) {
                     this.sessionId = null;
                     throw new Error(`[认证错误] HTTP ${status}: 会话已过期或无权限访问`);
