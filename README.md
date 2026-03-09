@@ -1,371 +1,547 @@
 # @rich-rain/k3cloud
 
-金蝶云星空 (Kingdee K3Cloud) WebAPI 的 TypeScript/Node.js SDK
+`@rich-rain/k3cloud` 是一个面向 Node.js / TypeScript 的金蝶云星空 (K3Cloud) WebAPI SDK，封装了 `LoginBySign` 登录、Session 管理、常用单据接口、附件上传和完整类型定义。
 
-[![npm version](https://img.shields.io/npm/v/@rich-rain/k3cloud.svg)](https://www.npmjs.com/package/@rich-rain/k3cloud)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue.svg)](https://www.typescriptlang.org/)
-[![License](https://img.shields.io/badge/license-UNLICENSED-red.svg)](./LICENSE)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue.svg)
+![Node.js](https://img.shields.io/badge/Node.js-18%2B-43853d.svg)
+![License](https://img.shields.io/badge/license-UNLICENSED-red.svg)
 
-## ✨ 亮点
+## 特性
 
-- 🔒 **类型安全**：完整的 TypeScript 类型定义与智能提示
-- 🔐 **自动认证**：支持签名登录（LoginBySign），自动管理会话
-- 🔄 **会话管理**：Session 过期自动重登
-- 🛡️ **错误分类**：网络、认证、服务器、请求、HTTP 错误可区分处理
-- 🧩 **接口覆盖**：封装常用 K3Cloud WebAPI 操作
-- 🌐 **中文默认**：lcId 默认 2052（简体中文）
+- 基于 TypeScript，公开 API 带完整类型定义。
+- 支持 `loginBySign()` 签名登录。
+- 自动缓存 `sessionId`，并在会话失效时自动重新登录。
+- 内置常用 K3Cloud WebAPI 封装：查询、查看、保存、提交、审核、反审核、删除、分组、组织切换、预算查询、附件上传。
+- 错误按网络、认证、服务器、请求、限流等场景统一归类，便于业务侧处理。
 
-## 📦 安装
+## 运行要求
+
+- Node.js 18+
+- TypeScript 5.x
+- 包格式为 CommonJS
+
+## 安装
 
 ```bash
 npm install @rich-rain/k3cloud
 ```
 
-## 🚀 快速开始
+如果你的环境通过私有 npm 仓库分发依赖，请先在项目或 CI 中配置好 `.npmrc` 的 registry 和认证，再执行安装命令。
 
-### 1) 初始化客户端
+## 导出内容
 
 ```typescript
 import { K3CloudClient } from '@rich-rain/k3cloud';
+import type {
+    K3CloudConfig,
+    BillQueryParams,
+    BillSaveParams,
+    AttachmentUploadFileParams,
+    SwitchOrgParams
+} from '@rich-rain/k3cloud';
+```
 
-const config = {
-  serverUrl: 'https://your-k3cloud-server/',  // K3Cloud 服务器地址
-  acctId: 'your-acct-id',                     // 账套ID
-  userName: 'Administrator',                  // 用户名
-  appId: 'your-app-id',                       // 应用ID（在K3Cloud中申请）
-  appSec: 'your-app-secret',                  // 应用密钥
-  lcId: 2052                                  // 可选，语言ID，默认2052（简体中文）
+`src/index.ts` 是稳定导出入口。业务侧应从包根入口导入，不要依赖内部文件路径。
+
+## 快速开始
+
+### 1. 初始化客户端
+
+```typescript
+import { K3CloudClient } from '@rich-rain/k3cloud';
+import type { K3CloudConfig } from '@rich-rain/k3cloud';
+
+const config: K3CloudConfig = {
+    serverUrl: 'https://your-k3cloud-server/k3cloud/',
+    acctId: 'your-acct-id',
+    userName: 'Administrator',
+    appId: 'your-app-id',
+    appSec: 'your-app-secret',
+    lcId: 2052,
+    axiosTimeout: 60_000,
+    sessionCheckIntervalMs: 30_000
 };
 
 const client = new K3CloudClient(config);
 ```
 
-### 2) 登录认证
+说明：
+
+- `serverUrl` 传 K3Cloud 根地址即可，不需要自己拼接 `.common.kdsvc`。
+- `serverUrl` 末尾带不带 `/` 都可以，SDK 会自动处理。
+- `axiosTimeout` 默认 `60000` 毫秒。
+- `sessionCheckIntervalMs` 默认 `30000` 毫秒。
+
+### 2. 登录认证
 
 ```typescript
-// 方式1：显式登录（推荐在应用启动时调用）
 const loginResult = await client.loginBySign();
-if (loginResult.LoginResultType === 1) {
-  console.log('登录成功！SessionId:', loginResult.KDSVCSessionId);
-} else {
-  console.error('登录失败:', loginResult.Message);
-}
 
-// 方式2：自动登录
-// 调用业务接口时如未登录，会自动登录，无需手动调用 loginBySign()
+if (loginResult.LoginResultType === 1 && loginResult.KDSVCSessionId) {
+    console.log('登录成功，SessionId:', loginResult.KDSVCSessionId);
+} else {
+    console.error('登录失败:', loginResult.Message);
+}
 ```
 
-### 3) 单据查询示例
+说明：
+
+- `loginBySign()` 返回原始 `LoginResult`，不是 `WebApiResp`。
+- 大多数业务接口会在需要时自动登录，所以显式登录不是必需的。
+- 显式登录适合在应用启动阶段提前暴露配置和鉴权问题。
+- `client.getSessionId()` 可用于读取当前缓存的 SessionId。
+
+### 3. 单据查询
 
 ```typescript
 import type { BillQueryParams } from '@rich-rain/k3cloud';
 
 const queryParams: BillQueryParams = {
-  FormId: 'BD_MATERIAL',
-  FieldKeys: 'FMATERIALID,FNumber,FName,FSpecification',
-  FilterString: "FNumber like 'MAT%'",
-  OrderString: 'FNumber ASC',
-  TopRowCount: 10,
-  StartRow: 0,
-  Limit: 100
+    FormId: 'BD_MATERIAL',
+    FieldKeys: 'FMATERIALID,FNumber,FName,FSpecification',
+    FilterString: "FNumber like 'MAT%'",
+    OrderString: 'FNumber ASC',
+    TopRowCount: 10,
+    StartRow: 0,
+    Limit: 100
 };
 
-const materials = await client.executeBillQuery(queryParams);
-console.log(`查询成功，共 ${materials.length} 条记录`);
+const rows = await client.executeBillQuery<string | number>(queryParams);
+
+const materials = rows.map(([id, number, name, specification]) => ({
+    id,
+    number,
+    name,
+    specification
+}));
+
+console.log(materials);
 ```
 
-## 📚 API 速览
+说明：
 
-| 方法 | 说明 |
-|------|------|
-| `loginBySign()` | 签名登录（获取 Session） |
-| `execute()` | 通用服务调用 |
-| `executeBillQuery()` | 单据查询 |
-| `view()` | 单据查看 |
-| `save()` | 单据保存 |
-| `draft()` | 单据暂存 |
-| `batchSave()` | 批量保存 |
-| `submit()` | 单据提交 |
-| `audit()` | 单据审核 |
-| `unAudit()` | 单据反审核 |
-| `delete()` | 单据删除 |
-| `groupSave()` | 分组保存（如物料分组） |
-| `groupDelete()` | 分组删除 |
-| `switchOrg()` | 切换组织上下文 |
-| `queryBudgetBalance()` | 预算余额查询 |
+- `executeBillQuery()` 返回的是二维数组 `Array<Array<T>>`。
+- 每一列的顺序与 `FieldKeys` 中字段顺序一致。
+- 如果你想要对象数组，需要自行做一次映射。
 
-## 🔍 常用接口示例
-
-### 单据查看 (View)
-
-```typescript
-import type { BillViewParams } from '@rich-rain/k3cloud';
-
-const viewParams: BillViewParams = {
-  Id: '100001',
-  CreateOrgId: 100
-};
-
-const result = await client.view('BD_MATERIAL', viewParams);
-if (result.isSuccessfully()) {
-  console.log('查看成功:', result.Result.Result);
-} else {
-  console.error('查看失败:', result.getErrorMessage());
-}
-```
-
-### 单据保存/暂存 (Save / Draft)
-
-> 暂存与保存参数一致，均使用 `BillSaveParams`。
+### 4. 单据保存
 
 ```typescript
 import type { BillSaveParams } from '@rich-rain/k3cloud';
 
 const saveParams: BillSaveParams = {
-  Model: {
-    FMATERIALID: 0,
-    FCreateOrgId: { FNumber: '100' },
-    FUseOrgId: { FNumber: '100' },
-    FNumber: 'MAT001',
-    FName: '测试物料',
-    FSpecification: '规格型号'
-  },
-  NeedReturnFields: ['FMATERIALID', 'FNumber'],
-  IsDeleteEntry: true,
-  ValidateFlag: true,
-  NumberSearch: true
+    Model: {
+        FMATERIALID: 0,
+        FCreateOrgId: { FNumber: '100' },
+        FUseOrgId: { FNumber: '100' },
+        FNumber: 'MAT001',
+        FName: '测试物料',
+        FSpecification: '规格型号'
+    },
+    NeedReturnFields: ['FMATERIALID', 'FNumber']
 };
 
 const saveResult = await client.save('BD_MATERIAL', saveParams);
-const draftResult = await client.draft('BD_MATERIAL', saveParams);
+
+if (saveResult.isSuccessfully()) {
+    console.log('保存成功:', saveResult.Result.Id, saveResult.Result.Number);
+} else {
+    console.error('保存失败:', saveResult.getErrorMessage());
+}
 ```
 
-### 批量保存 (BatchSave)
+## 返回值说明
+
+| 方法 | 返回值 | 说明 |
+|------|--------|------|
+| `loginBySign()` | `Promise<LoginResult>` | 原始登录结果 |
+| `executeBillQuery()` | `Promise<Array<Array<T>>>` | 原始二维结果集 |
+| `queryBudgetBalance()` | `Promise<BudgetBalanceQueryResult>` | 预算查询结果 |
+| `view()` / `save()` / `draft()` / `batchSave()` / `submit()` / `audit()` / `unAudit()` / `delete()` / `groupSave()` / `groupDelete()` / `uploadAttachment()` / `uploadAttachmentByPath()` / `switchOrg()` | `Promise<WebApiResp<T>>` | 统一包装的业务结果 |
+
+`WebApiResp<T>` 提供两个常用辅助方法：
+
+- `isSuccessfully()`：判断接口是否成功。
+- `getErrorMessage()`：把 `ResponseStatus.Errors` 拼成可读字符串。
+
+```typescript
+const result = await client.audit('PUR_PurchaseOrder', { Ids: '100001' });
+
+if (!result.isSuccessfully()) {
+    console.error(result.getErrorMessage());
+}
+```
+
+## 会话管理
+
+SDK 的默认行为如下：
+
+- 当业务接口调用时，如果当前没有 `sessionId`，会自动触发登录。
+- `sessionId` 会缓存在客户端实例内存中。
+- SDK 会按 `sessionCheckIntervalMs` 间隔进行会话有效性检查，默认每 `30000` 毫秒检查一次。
+- 如果接口返回 `401` 或 `403`，SDK 会清理当前 `sessionId`。
+- 下一次业务请求会自动重新登录。
+- 同一时刻如果有多个请求同时触发登录，SDK 内部会复用同一个登录 Promise，避免重复登录。
+
+组织切换说明：
+
+- `K3CloudConfig` 中存在 `orgNum` 字段，但当前 SDK 不会因为传了 `orgNum` 就自动调用 `switchOrg()`。
+- 如果你的业务依赖组织上下文，请在合适时机显式调用 `client.switchOrg({ OrgNumber: 'xxx' })`。
+
+## 配置项
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|------|------|------|--------|------|
+| `serverUrl` | `string` | 否 | `https://api.kingdee.com/galaxyapi/` | K3Cloud 根地址 |
+| `axiosTimeout` | `number` | 否 | `60000` | 单次 HTTP 请求超时时间，单位毫秒 |
+| `acctId` | `string` | 是 | - | 账套 ID |
+| `userName` | `string` | 是 | - | 登录用户名 |
+| `appId` | `string` | 是 | - | 应用 ID |
+| `appSec` | `string` | 是 | - | 应用密钥 |
+| `lcId` | `number` | 否 | `2052` | 语言 ID，`2052` 为简体中文 |
+| `orgNum` | `string` | 否 | - | 组织编码。当前仅作为配置字段保留，不会自动切换组织 |
+| `sessionCheckIntervalMs` | `number` | 否 | `30000` | 会话有效性检查间隔，单位毫秒 |
+
+## API 概览
+
+### 客户端与认证
+
+| 方法 | 返回值 | 说明 |
+|------|--------|------|
+| `new K3CloudClient(config)` | `K3CloudClient` | 创建客户端实例 |
+| `getConfig()` | `K3CloudConfig` | 获取当前客户端配置 |
+| `getSessionId()` | `string \| null` | 获取当前缓存的 SessionId |
+| `loginBySign()` | `Promise<LoginResult>` | 调用签名登录 |
+| `buildLoginBySignParams()` | `any[]` | 构造登录参数，适合调试或排查签名问题 |
+| `getLoginBySignUrl()` | `string` | 获取登录接口完整 URL |
+
+### 常用业务接口
+
+| 方法 | 返回值 | 说明 |
+|------|--------|------|
+| `execute(serviceName, parameters)` | `Promise<any>` | 调用任意自定义服务 |
+| `executeBillQuery(params)` | `Promise<Array<Array<T>>>` | 单据查询 |
+| `view(formId, params)` | `Promise<WebApiResp<ViewResult<T>>>` | 单据查看 |
+| `save(formId, params)` | `Promise<WebApiResp<SaveResult>>` | 单据保存 |
+| `draft(formId, params)` | `Promise<WebApiResp<SaveResult>>` | 单据暂存 |
+| `batchSave(formId, params)` | `Promise<WebApiResp<BatchSaveResult>>` | 批量保存 |
+| `submit(formId, params)` | `Promise<WebApiResp<OperatorResult>>` | 单据提交 |
+| `audit(formId, params)` | `Promise<WebApiResp<OperatorResult>>` | 单据审核 |
+| `unAudit(formId, params)` | `Promise<WebApiResp<OperatorResult>>` | 单据反审核 |
+| `delete(formId, params)` | `Promise<WebApiResp<OperatorResult>>` | 单据删除 |
+| `groupSave(formId, data)` | `Promise<WebApiResp<GroupSaveResult>>` | 分组保存 |
+| `groupDelete(data)` | `Promise<WebApiResp<OperatorResult>>` | 分组删除 |
+| `switchOrg(params)` | `Promise<WebApiResp<OperatorResult>>` | 切换组织上下文 |
+| `queryBudgetBalance(params)` | `Promise<BudgetBalanceQueryResult>` | 查询预算余额 |
+
+### 附件上传
+
+| 方法 | 返回值 | 说明 |
+|------|--------|------|
+| `uploadAttachment(params)` | `Promise<WebApiResp<AttachmentUploadResult>>` | 传入 Base64 内容上传附件 |
+| `uploadAttachmentByPath(params)` | `Promise<WebApiResp<AttachmentUploadResult>>` | 传入本地文件路径上传附件 |
+
+当前附件上传实现是“整文件一次上传”，不是分片上传。
+
+## 常见接口示例
+
+### 单据查看
+
+```typescript
+import type { BillViewParams } from '@rich-rain/k3cloud';
+
+const viewParams: BillViewParams = {
+    Id: '100001',
+    CreateOrgId: 100
+};
+
+const viewResult = await client.view('BD_MATERIAL', viewParams);
+
+if (viewResult.isSuccessfully()) {
+    console.log(viewResult.Result.Result);
+} else {
+    console.error(viewResult.getErrorMessage());
+}
+```
+
+### 提交、审核、反审核、删除
+
+```typescript
+await client.submit('BD_MATERIAL', { Ids: '100001,100002', CreateOrgId: 100 });
+await client.audit('BD_MATERIAL', { Ids: '100001,100002', CreateOrgId: 100 });
+await client.unAudit('BD_MATERIAL', { Ids: '100001,100002', CreateOrgId: 100 });
+await client.delete('BD_MATERIAL', { Ids: '100001,100002', CreateOrgId: 100 });
+```
+
+### 批量保存
 
 ```typescript
 import type { BillBatchSaveParams } from '@rich-rain/k3cloud';
 
 const batchSaveParams: BillBatchSaveParams = {
-  Model: [
-    { FMATERIALID: 0, FCreateOrgId: { FNumber: '100' }, FUseOrgId: { FNumber: '100' }, FNumber: 'MAT001', FName: '测试物料1' },
-    { FMATERIALID: 0, FCreateOrgId: { FNumber: '100' }, FUseOrgId: { FNumber: '100' }, FNumber: 'MAT002', FName: '测试物料2' }
-  ],
-  NeedReturnFields: ['FMATERIALID', 'FNumber'],
-  BatchCount: 2
+    Model: [
+        {
+            FMATERIALID: 0,
+            FCreateOrgId: { FNumber: '100' },
+            FUseOrgId: { FNumber: '100' },
+            FNumber: 'MAT001',
+            FName: '测试物料1'
+        },
+        {
+            FMATERIALID: 0,
+            FCreateOrgId: { FNumber: '100' },
+            FUseOrgId: { FNumber: '100' },
+            FNumber: 'MAT002',
+            FName: '测试物料2'
+        }
+    ],
+    NeedReturnFields: ['FMATERIALID', 'FNumber'],
+    BatchCount: 2
 };
 
 const batchResult = await client.batchSave('BD_MATERIAL', batchSaveParams);
+
+if (batchResult.isSuccessfully()) {
+    console.log(batchResult.Result.NeedReturnData);
+} else {
+    console.error(batchResult.getErrorMessage());
+}
 ```
 
-### 审核流程 (Submit / Audit / UnAudit / Delete)
+### 分组保存与删除
 
 ```typescript
-import type { BillSubmitParams, BillAuditParams, BillUnAuditParams, BillDeleteParams } from '@rich-rain/k3cloud';
-
-const submitParams: BillSubmitParams = { Ids: '100001,100002', CreateOrgId: 100 };
-const auditParams: BillAuditParams = { Ids: '100001,100002', CreateOrgId: 100 };
-const unAuditParams: BillUnAuditParams = { Ids: '100001,100002', CreateOrgId: 100 };
-const deleteParams: BillDeleteParams = { Ids: '100001,100002', CreateOrgId: 100 };
-
-await client.submit('BD_MATERIAL', submitParams);
-await client.audit('BD_MATERIAL', auditParams);
-await client.unAudit('BD_MATERIAL', unAuditParams);
-await client.delete('BD_MATERIAL', deleteParams);
-```
-
-### 分组保存/删除 (GroupSave / GroupDelete)
-
-```typescript
-import type { GroupSaveData, GroupDeleteData } from '@rich-rain/k3cloud';
+import type { GroupDeleteData, GroupSaveData } from '@rich-rain/k3cloud';
 
 const groupData: GroupSaveData = {
-  GroupFieldKey: 'FMaterialGroup',
-  GroupPkId: 0,
-  FParentId: 100,
-  FNumber: 'GROUP001',
-  FName: '测试分组',
-  FDescription: '分组描述'
+    GroupFieldKey: 'FMaterialGroup',
+    GroupPkId: 0,
+    FParentId: 100,
+    FNumber: 'GROUP001',
+    FName: '测试分组',
+    FDescription: '分组描述'
 };
 
 const deleteData: GroupDeleteData = {
-  FormId: 'BD_MATERIAL',
-  GroupFieldKey: 'FMaterialGroup',
-  GroupPkIds: '100001,100002'
+    FormId: 'BD_MATERIAL',
+    GroupFieldKey: 'FMaterialGroup',
+    GroupPkIds: '100001,100002'
 };
 
 await client.groupSave('BD_MATERIAL', groupData);
 await client.groupDelete(deleteData);
 ```
 
-### 切换组织上下文 (SwitchOrg)
+### 切换组织上下文
 
 ```typescript
 import type { SwitchOrgParams } from '@rich-rain/k3cloud';
 
-const params: SwitchOrgParams = { OrgNumber: '102' };
-const result = await client.switchOrg(params);
-if (result.isSuccessfully()) {
-  console.log('切换成功');
+const switchParams: SwitchOrgParams = {
+    OrgNumber: '102'
+};
+
+const switchResult = await client.switchOrg(switchParams);
+
+if (switchResult.isSuccessfully()) {
+    console.log('切换组织成功');
 } else {
-  console.error('切换失败:', result.getErrorMessage());
+    console.error('切换组织失败:', switchResult.getErrorMessage());
 }
 ```
 
-### 预算余额查询 (QueryBudgetBalance)
+### 附件上传
+
+直接上传 Base64：
+
+```typescript
+import { readFile } from 'node:fs/promises';
+
+const fileBuffer = await readFile('./demo.pdf');
+
+const uploadResult = await client.uploadAttachment({
+    FileName: 'demo.pdf',
+    FormId: 'BD_MATERIAL',
+    InterId: '100001',
+    BillNo: 'MAT001',
+    SendByte: fileBuffer.toString('base64')
+});
+
+if (uploadResult.isSuccessfully()) {
+    console.log('附件 FileId:', uploadResult.Result.FileId);
+}
+```
+
+按本地路径上传：
+
+```typescript
+import type { AttachmentUploadFileParams } from '@rich-rain/k3cloud';
+
+const uploadByPathParams: AttachmentUploadFileParams = {
+    filePath: 'D:/files/demo.pdf',
+    FormId: 'BD_MATERIAL',
+    InterId: '100001',
+    BillNo: 'MAT001'
+};
+
+const uploadByPathResult = await client.uploadAttachmentByPath(uploadByPathParams);
+```
+
+说明：
+
+- `uploadAttachmentByPath()` 会先读取本地文件，再自动转成 Base64 上传。
+- 单据头附件通常不需要传 `Entrykey` 和 `EntryinterId`。
+- 单据体附件请根据实际单据结构补齐 `Entrykey` 和 `EntryinterId`。
+
+### 预算余额查询
 
 ```typescript
 import type { BudgetQueryParams } from '@rich-rain/k3cloud';
 
-const params: BudgetQueryParams = {
-  // 根据业务补充参数
+const budgetParams: BudgetQueryParams = {
+    FormID: 'ER_ExpenseReimb',
+    BillNo: 'BXD0001',
+    QueryOption: {
+        ContianSubmitBill: true,
+        ContianSaveReport: true,
+        OnlyShowEffectCtrlRule: true
+    }
 };
 
-const result = await client.queryBudgetBalance(params);
-console.log(result);
+const budgetResult = await client.queryBudgetBalance(budgetParams);
+console.log(budgetResult);
 ```
 
-### 通用服务调用 (Execute)
+### 通用服务调用
 
 ```typescript
 const serviceName = 'Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.YourCustomService';
 const parameters = ['param1', { key: 'value' }, 123];
 
-const result = await client.execute(serviceName, parameters);
-console.log('调用结果:', result);
+const rawResult = await client.execute(serviceName, parameters);
+console.log(rawResult);
 ```
 
-## 🛡️ 错误处理
+## 默认参数行为
+
+以下方法会在内部补默认值：
+
+- `save()`
+- `draft()`
+- `batchSave()`
+- `uploadAttachment()`
+
+当前会自动补齐的默认字段如下：
+
+| 方法 | 默认行为 |
+|------|----------|
+| `save()` / `draft()` | `IsDeleteEntry=true`、`IsVerifyBaseDataField=false`、`IsEntryBatchFill=true`、`ValidateFlag=true`、`NumberSearch=true`、`IsAutoAdjustField=false`、`IgnoreInterationFlag=true`、`IsControlPrecision=false`、`ValidateRepeatJson=false` |
+| `batchSave()` | `NumberSearch=true`、`ValidateFlag=true`、`IsDeleteEntry=true`、`IsEntryBatchFill=true`、`IsVerifyBaseDataField=false`、`IsAutoAdjustField=false`、`IgnoreInterationFlag=true`、`IsControlPrecision=false`、`ValidateRepeatJson=false` |
+| `uploadAttachment()` | `IsLast=true` |
+
+如果你显式传入同名字段，会覆盖默认值。
+
+## 错误处理
+
+SDK 会把底层 HTTP / 网络异常转换成普通 `Error` 抛出，推荐通过 `error.message` 前缀区分场景。
 
 ```typescript
 try {
-  const result = await client.save('BD_MATERIAL', saveParams);
-  if (result.isSuccessfully()) {
-    console.log('保存成功！');
-  } else {
-    console.error('保存失败:', result.getErrorMessage());
-  }
+    const result = await client.save('BD_MATERIAL', saveParams);
+    if (!result.isSuccessfully()) {
+        console.error(result.getErrorMessage());
+    }
 } catch (error: any) {
-  if (error.message.startsWith('[网络错误]')) {
-    console.error('网络连接问题，请检查服务器地址和网络连接');
-  } else if (error.message.startsWith('[认证错误]')) {
-    console.error('认证失败，会话可能已过期，SDK会自动重新登录');
-  } else if (error.message.startsWith('[服务器错误]')) {
-    console.error('K3Cloud 服务器内部错误，请联系管理员');
-  } else if (error.message.startsWith('[请求错误]')) {
-    console.error('请求参数有误，请检查参数格式');
-  } else {
-    console.error('未知错误:', error.message);
-  }
+    const message = error?.message ?? String(error);
+
+    if (message.startsWith('[网络错误]')) {
+        console.error('网络异常，请检查地址、连通性或超时设置');
+    } else if (message.startsWith('[认证错误]')) {
+        console.error('认证失败，SDK 会清理旧会话并在后续请求中重新登录');
+    } else if (message.startsWith('[限流错误]')) {
+        console.error('请求过于频繁，请稍后重试');
+    } else if (message.startsWith('[服务器错误]')) {
+        console.error('K3Cloud 服务端异常');
+    } else if (message.startsWith('[请求错误]')) {
+        console.error('请求参数或接口调用方式有误');
+    } else {
+        console.error('未知错误:', message);
+    }
 }
 ```
 
-### 错误类型说明
+错误前缀约定：
 
-| 错误类型 | 前缀标识 | 说明 | 常见原因 |
-|---------|---------|------|---------|
-| 网络错误 | `[网络错误]` | 无法连接到服务器 | 服务器地址错误、网络不通、请求超时 |
-| 认证错误 | `[认证错误]` | 认证失败或权限不足 | 会话过期、账号密码错误、无权限 |
-| 服务器错误 | `[服务器错误]` | K3Cloud 服务器内部错误 | 服务器异常、数据库连接失败 |
-| 请求错误 | `[请求错误]` | 请求参数错误 | 参数格式不正确、缺少必填字段 |
-| HTTP错误 | `[HTTP错误]` | 其他HTTP错误 | 其他状态码异常 |
+| 前缀 | 含义 | 常见原因 |
+|------|------|----------|
+| `[网络错误]` | 网络层异常 | 超时、DNS 失败、连接被拒绝 |
+| `[认证错误]` | 认证失败或会话失效 | `401`、`403`、Session 过期 |
+| `[限流错误]` | 请求频率过高 | `429` |
+| `[服务器错误]` | 服务器内部异常 | `5xx` |
+| `[请求错误]` | 请求本身不合法 | `4xx` 参数错误 |
+| `[HTTP错误]` | 其他 HTTP 异常 | 未被单独分类的状态码 |
 
-## 🔧 配置参数
-
-### K3CloudConfig
-
-| 参数 | 类型 | 必填 | 默认值 | 说明 |
-|-----|------|-----|-------|------|
-| `serverUrl` | string | 否 | `https://api.kingdee.com/galaxyapi/` | K3Cloud 服务器地址 |
-| `acctId` | string | 是 | - | 账套ID |
-| `userName` | string | 是 | - | 用户名 |
-| `appId` | string | 是 | - | 应用ID |
-| `appSec` | string | 是 | - | 应用密钥 |
-| `lcId` | number | 否 | `2052` | 语言ID（2052=简体中文） |
-| `orgNum` | string | 否 | - | 组织编码（启用多组织时使用） |
-
-## 🧪 脚本
+## 本地开发脚本
 
 ```bash
-npm start       # 运行 src/demo.ts
+npm run build   # 编译 src 到 dist，并生成 .d.ts
+npm run start   # 运行 src/demo.ts
 npm run dev     # 运行 src/appDemo.ts
-npm run build   # 构建 dist
+npm test        # 占位脚本，目前会直接返回错误
 ```
 
-## 📝 示例项目
+说明：
 
-查看 `src/appDemo.ts` 获取完整用法示例。
+- `src/demo.ts` 和 `src/appDemo.ts` 仅用于本地调试示例，不属于发布产物。
+- 正式发布内容来自 `dist/` 目录。
 
-## 🔐 安全建议
+## 发布说明
 
-1. **不要将敏感信息提交到版本控制系统**
-   ```typescript
-   const config = {
-     serverUrl: process.env.K3CLOUD_SERVER_URL,
-     acctId: process.env.K3CLOUD_ACCT_ID,
-     userName: process.env.K3CLOUD_USERNAME,
-     appId: process.env.K3CLOUD_APP_ID,
-     appSec: process.env.K3CLOUD_APP_SECRET,
-     lcId: 2052
-   };
-   ```
+发布前建议按以下顺序检查：
 
-2. **使用 .env 文件管理配置**
-   ```bash
-   K3CLOUD_SERVER_URL=https://your-server/
-   K3CLOUD_ACCT_ID=your-acct-id
-   K3CLOUD_USERNAME=Administrator
-   K3CLOUD_APP_ID=your-app-id
-   K3CLOUD_APP_SECRET=your-app-secret
-   ```
+1. 更新 `package.json` 中的版本号。
+2. 运行 `npm run build`。
+3. 确认 `dist/` 中的 `.js` 和 `.d.ts` 已更新。
+4. 检查目标 registry 配置是否正确。
+5. 执行 `npm publish`。
 
-3. **定期更新应用密钥**
+## 安全建议
 
-## 📋 常见问题
-
-### Q1: 如何获取应用ID和应用密钥？
-
-在 K3Cloud 系统中：
-1. 进入【系统管理】→【系统】→【云之家应用管理】
-2. 新建应用或选择已有应用
-3. 记录应用ID（AppId）和应用密钥（AppSecret）
-
-### Q2: 登录失败怎么办？
-
-检查以下几点：
-- 服务器地址是否正确（包含协议 http:// 或 https://）
-- 账套ID、用户名、应用ID、应用密钥是否正确
-- 网络是否通畅
-- K3Cloud 服务是否正常运行
-
-### Q3: 如何处理会话过期？
-
-SDK 会自动处理会话过期问题：
-- 检测到认证错误时，自动清除过期的 SessionId
-- 下次调用业务接口时会自动重新登录
-- 无需手动处理
-
-### Q4: 批量操作时如何处理部分成功？
+- 不要把 `appSec`、账号、私有 registry 凭据提交到版本控制系统。
+- 推荐通过环境变量注入配置。
+- 附件上传会把整个文件读入内存并转成 Base64，超大文件场景应评估内存占用。
 
 ```typescript
-const result = await client.batchSave('BD_MATERIAL', batchSaveParams);
-
-if (result.Result.ResponseStatus.SuccessEntitys) {
-  console.log('成功的记录:', result.Result.ResponseStatus.SuccessEntitys);
-}
-
-if (result.Result.ResponseStatus.Errors) {
-  console.log('失败的记录:', result.Result.ResponseStatus.Errors);
-}
+const config = {
+    serverUrl: process.env.K3CLOUD_SERVER_URL,
+    acctId: process.env.K3CLOUD_ACCT_ID,
+    userName: process.env.K3CLOUD_USERNAME,
+    appId: process.env.K3CLOUD_APP_ID,
+    appSec: process.env.K3CLOUD_APP_SECRET,
+    lcId: 2052
+};
 ```
 
-## 🤝 贡献
+## 常见问题
 
-欢迎提交 Issue 和 Pull Request！
+### 是否必须先调用 `loginBySign()`？
 
-## 📄 许可证
+不是。大多数业务接口在发现没有可用 Session 时会自动登录。
 
-UNLICENSED - 专有软件
+### 为什么 `executeBillQuery()` 返回二维数组？
 
----
+因为 SDK 保留了 K3Cloud 查询接口的原始结果结构，字段顺序由 `FieldKeys` 决定。如果你更喜欢对象数组，需要在业务层自行映射。
 
-**注意**: 本SDK需要有效的 K3Cloud 服务器和授权才能使用。
+### 传了 `orgNum` 为什么没有自动切组织？
+
+因为当前 SDK 没有把 `orgNum` 自动绑定到 `switchOrg()`。如果业务依赖组织上下文，请显式调用 `switchOrg()`。
+
+### 附件上传是否支持分片？
+
+当前不支持。现有实现是整文件一次上传。
+
+## 许可证
+
+`UNLICENSED`
+
+本 SDK 需要有效的 K3Cloud 服务端和授权环境才能正常使用。
