@@ -191,6 +191,21 @@ export interface GroupSaveResult extends K3CloudResult {
 }
 
 /**
+ * 附件上传结果
+ */
+export interface AttachmentUploadResult extends K3CloudResult {
+    /**
+     * 上传成功后返回的文件 Id。
+     */
+    FileId?: string;
+
+    /**
+     * 接口返回的补充消息。
+     */
+    Message?: string;
+}
+
+/**
  * WebApi 响应包装类
  */
 export class WebApiResp<T extends K3CloudResult> {

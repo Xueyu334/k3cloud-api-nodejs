@@ -453,6 +453,76 @@ export interface GroupDeleteData {
 }
 
 /**
+ * 附件上传参数（整文件上传）。
+ */
+export interface AttachmentUploadParams {
+    /**
+     * 文件名（必录）。
+     */
+    FileName: string;
+
+    /**
+     * 表单 Id（必录）。
+     */
+    FormId: string;
+
+    /**
+     * 是否最后一次上传。整文件上传时固定为 true。
+     */
+    IsLast?: boolean;
+
+    /**
+     * 单据内码（必录）。
+     */
+    InterId: string;
+
+    /**
+     * 单据体标识。上传单据体附件时填写。
+     */
+    Entrykey?: string;
+
+    /**
+     * 分录内码。单据头附件可不传或传 -1。
+     */
+    EntryinterId?: string;
+
+    /**
+     * 单据编号（必录）。
+     */
+    BillNo: string;
+
+    /**
+     * 附件别名。
+     */
+    AliasFileName?: string;
+
+    /**
+     * 分片上传时的文件 Id。整文件上传通常不需要。
+     */
+    FileId?: string;
+
+    /**
+     * Base64 编码后的文件字节流（必录）。
+     */
+    SendByte: string;
+}
+
+/**
+ * 从本地文件路径上传附件的参数。
+ */
+export interface AttachmentUploadFileParams extends Omit<AttachmentUploadParams, 'FileName' | 'SendByte' | 'IsLast'> {
+    /**
+     * 本地文件完整路径。
+     */
+    filePath: string;
+
+    /**
+     * 自定义上传文件名。不传时默认取文件路径中的文件名。
+     */
+    FileName?: string;
+}
+
+/**
  * 切换组织上下文参数
  */
 export interface SwitchOrgParams {

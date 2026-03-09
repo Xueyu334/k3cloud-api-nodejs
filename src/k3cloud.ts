@@ -1,5 +1,10 @@
 import * as crypto from 'crypto';
+import {readFile} from 'node:fs/promises';
+import {basename} from 'node:path';
 import type {
+    AttachmentUploadFileParams,
+    AttachmentUploadParams,
+    AttachmentUploadResult,
     BatchSaveResult,
     BillAuditParams,
     BillBatchSaveParams,
@@ -363,6 +368,49 @@ export class K3CloudClient {
 
         const result = await this.execute(serviceName, parameters);
         return new WebApiResp<OperatorResult>(result.Result);
+    }
+
+    /**
+     * 附件上传接口（整文件一次上传）。
+     * 该方法要求调用方自行提供 Base64 编码后的文件内容。
+     *
+     * 官方文档中的服务名写法为 AttachmentUpLoad，此处按官方写法调用。
+     *
+     * @param params 附件上传参数
+     * @returns 上传结果，成功时通常可从 Result.FileId 中拿到文件 Id
+     */
+    public async uploadAttachment(params: AttachmentUploadParams): Promise<WebApiResp<AttachmentUploadResult>> {
+        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.AttachmentUpLoad";
+        const actualParams: AttachmentUploadParams = {
+            IsLast: true,
+            ...params
+        };
+        const parameters = [
+            this.safeStringify(actualParams)
+        ];
+
+        const result = await this.execute(serviceName, parameters);
+        return new WebApiResp<AttachmentUploadResult>(result.Result);
+    }
+
+    /**
+     * 按本地文件路径上传附件（整文件一次上传）。
+     * 方法内部会读取文件并自动转为 Base64。
+     *
+     * @param params 文件路径上传参数
+     * @returns 上传结果
+     */
+    public async uploadAttachmentByPath(params: AttachmentUploadFileParams): Promise<WebApiResp<AttachmentUploadResult>> {
+        const fileBuffer = await readFile(params.filePath);
+        const {filePath, FileName, ...rest} = params;
+        const uploadParams: AttachmentUploadParams = {
+            ...rest,
+            FileName: FileName ?? basename(filePath),
+            IsLast: true,
+            SendByte: fileBuffer.toString('base64')
+        };
+
+        return this.uploadAttachment(uploadParams);
     }
 
     /**
