@@ -1,28 +1,28 @@
 import * as crypto from 'crypto';
-import axios, {AxiosError} from 'axios';
-import {
-    type BatchSaveResult,
-    type BillAuditParams,
-    type BillBatchSaveParams,
-    type BillDeleteParams,
-    type BillQueryParams,
-    type BillSaveParams,
-    type BillSubmitParams,
-    type BillUnAuditParams,
-    type BillViewParams,
-    type BudgetBalanceQueryResult,
-    type BudgetQueryParams,
-    type GroupDeleteData,
-    type GroupSaveData,
-    type GroupSaveResult,
-    type K3CloudConfig,
-    type LoginResult,
-    type OperatorResult,
-    type SaveResult,
-    type SwitchOrgParams,
-    type ViewResult,
-    WebApiResp
+import type {
+    BatchSaveResult,
+    BillAuditParams,
+    BillBatchSaveParams,
+    BillDeleteParams,
+    BillQueryParams,
+    BillSaveParams,
+    BillSubmitParams,
+    BillUnAuditParams,
+    BillViewParams,
+    BudgetBalanceQueryResult,
+    BudgetQueryParams,
+    GroupDeleteData,
+    GroupSaveData,
+    GroupSaveResult,
+    K3CloudConfig,
+    LoginResult,
+    OperatorResult,
+    SaveResult,
+    SwitchOrgParams,
+    ViewResult
 } from './k3cloudtypes';
+import {WebApiResp} from './k3cloudtypes';
+import {K3CloudHttpError, postJson} from './utils/axios-util';
 
 /**
  * K3CloudClient 是一个用于与金蝶云 K3 Cloud 系统进行交互的客户端类。
@@ -94,12 +94,11 @@ export class K3CloudClient {
         const parameters = this.buildLoginBySignParams();
 
         try {
-            const response = await axios.post(
+            const result = await postJson<LoginResult>({
                 url,
-                {parameters},
-                {timeout: this.config.axiosTimeout ?? 60_000}
-            );
-            const result = response.data as LoginResult;
+                data: {parameters},
+                timeout: this.config.axiosTimeout ?? 60_000
+            });
             if (result.LoginResultType === 1 && result.KDSVCSessionId) {
                 this.sessionId = result.KDSVCSessionId;
             }
@@ -484,7 +483,7 @@ export class K3CloudClient {
             // 其他情况（没 MsgCode / 结构变化 / MsgCode 非 1） → 认为有效
             return true;
         } catch (e) {
-            if (axios.isAxiosError(e)) {
+            if (e instanceof K3CloudHttpError && e.type === 'network') {
                 throw new Error('Session 校验网络异常', {cause: e});
             }
             throw new Error('Session 校验返回结构异常', {cause: e});
@@ -576,52 +575,19 @@ export class K3CloudClient {
      */
     private async executeRaw(serviceName: string, parameters: any[]): Promise<any> {
         const url = this.getServiceUrl(serviceName);
-        const headers: any = {
-            'Content-Type': 'application/json',
-        };
+        const headers: Record<string, string> = {};
         if (this.sessionId) {
             headers['kdservice-sessionid'] = this.sessionId;
         }
-        try {
-            const response = await axios.post(url, {parameters},
-                {
-                    headers,
-                    timeout: this.config.axiosTimeout ?? 60_000
-                }
-            );
-            return response.data;
-        } catch (error) {
-            if (axios.isAxiosError(error)) {
-                const axiosError = error as AxiosError;
-                // 网络错误（无响应）
-                if (!axiosError.response) {
-                    if (axiosError.code === 'ECONNABORTED') {
-                        throw new Error(`[网络错误] 请求超时: ${url}`);
-                    }
-                    if (axiosError.code === 'ENOTFOUND' || axiosError.code === 'ECONNREFUSED') {
-                        throw new Error(`[网络错误] 无法连接到服务器: ${url}`);
-                    }
-                    throw new Error(`[网络错误] ${axiosError.message}`);
-                }
-                const status = axiosError.response.status;
-                const responseData = axiosError.response.data;
-                if (status === 429) {
-                    throw new Error(`[限流错误] 请求过于频繁，请稍后重试`);
-                }
-                if (status === 401 || status === 403) {
-                    this.sessionId = null;
-                    throw new Error(`[认证错误] HTTP ${status}: 会话已过期或无权限访问`);
-                }
-                if (status >= 500) {
-                    throw new Error(`[服务器错误] HTTP ${status}: ${JSON.stringify(responseData)}`);
-                }
-                if (status >= 400) {
-                    throw new Error(`[请求错误] HTTP ${status}: ${JSON.stringify(responseData)}`);
-                }
-                throw new Error(`[HTTP错误] HTTP ${status}: ${JSON.stringify(responseData)}`);
+        return postJson({
+            url,
+            data: {parameters},
+            timeout: this.config.axiosTimeout ?? 60_000,
+            headers,
+            onAuthError: () => {
+                this.sessionId = null;
             }
-            throw error;
-        }
+        });
     }
 
     /**
