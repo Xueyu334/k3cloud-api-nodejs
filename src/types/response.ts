@@ -131,7 +131,15 @@ export interface ResponseStatus {
      * 14：调用限制
      * 15：禁止管理员登录
      */
-    MsgCode?: number;
+    MsgCode?: number | string;
+}
+
+/**
+ * 下推转换响应状态结构
+ */
+export interface ConvertResponseStatus extends ResponseStatus {
+    /** 操作是否成功。下推转换接口通常返回字符串值。 */
+    IsSuccess: string;
 }
 
 /**
@@ -146,6 +154,21 @@ export interface K3CloudResult {
  */
 export interface OperatorResult extends K3CloudResult {
     // 继承自 Result，目前没有额外字段，但保留接口以匹配 Java 结构
+}
+
+/**
+ * 下推转换结果
+ */
+export interface ConvertResult extends K3CloudResult {
+    /**
+     * 下推转换结果
+     */
+    ConvertResponseStatus: ConvertResponseStatus;
+
+    /**
+     * 保存结果
+     */
+    ResponseStatus: ResponseStatus;
 }
 
 /**
