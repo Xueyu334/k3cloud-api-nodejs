@@ -1,6 +1,6 @@
 {
   "name": "@rich-rain/k3cloud",
-  "version": "1.2.3",
+  "version": "1.3.0",
   "description": "Kingdee K3Cloud WebAPI SDK for TypeScript/Node.js with full type definitions and session management.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

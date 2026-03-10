@@ -16,12 +16,14 @@ import type {
     BillViewParams,
     BudgetBalanceQueryResult,
     BudgetQueryParams,
+    ConvertResult,
     GroupDeleteData,
     GroupSaveData,
     GroupSaveResult,
     K3CloudConfig,
     LoginResult,
     OperatorResult,
+    PushRequest,
     SaveResult,
     SwitchOrgParams,
     ViewResult
@@ -319,6 +321,30 @@ export class K3CloudClient {
 
         const data = await this.execute(serviceName, parameters);
         return new WebApiResp<SaveResult>(data.Result);
+    }
+
+    /**
+     * 单据下推接口
+     * @param formId 源单据表单Id
+     * @param params 下推参数对象
+     * @returns 下推结果
+     */
+    public async push(formId: string, params: PushRequest): Promise<WebApiResp<ConvertResult>> {
+        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.Push";
+
+        const actualParams: PushRequest = {
+            IsEnableDefaultRule: false,
+            IsDraftWhenSaveFail: false,
+            ...params
+        };
+
+        const parameters = [
+            formId,
+            this.safeStringify(actualParams)
+        ];
+
+        const data = await this.execute(serviceName, parameters);
+        return new WebApiResp<ConvertResult>(data.Result);
     }
 
     /**

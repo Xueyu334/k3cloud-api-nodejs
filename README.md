@@ -157,7 +157,7 @@ if (saveResult.isSuccessfully()) {
 | `loginBySign()` | `Promise<LoginResult>` | 原始登录结果 |
 | `executeBillQuery()` | `Promise<Array<Array<T>>>` | 原始二维结果集 |
 | `queryBudgetBalance()` | `Promise<BudgetBalanceQueryResult>` | 预算查询结果 |
-| `view()` / `save()` / `draft()` / `batchSave()` / `submit()` / `audit()` / `unAudit()` / `delete()` / `groupSave()` / `groupDelete()` / `uploadAttachment()` / `uploadAttachmentByPath()` / `switchOrg()` | `Promise<WebApiResp<T>>` | 统一包装的业务结果 |
+| `view()` / `save()` / `draft()` / `push()` / `batchSave()` / `submit()` / `audit()` / `unAudit()` / `delete()` / `groupSave()` / `groupDelete()` / `uploadAttachment()` / `uploadAttachmentByPath()` / `switchOrg()` | `Promise<WebApiResp<T>>` | 统一包装的业务结果 |
 
 `WebApiResp<T>` 提供两个常用辅助方法：
 
@@ -226,6 +226,7 @@ SDK 的默认行为如下：
 | `view(formId, params)` | `Promise<WebApiResp<ViewResult<T>>>` | 单据查看 |
 | `save(formId, params)` | `Promise<WebApiResp<SaveResult>>` | 单据保存 |
 | `draft(formId, params)` | `Promise<WebApiResp<SaveResult>>` | 单据暂存 |
+| `push(formId, params)` | `Promise<WebApiResp<ConvertResult>>` | 单据下推 |
 | `batchSave(formId, params)` | `Promise<WebApiResp<BatchSaveResult>>` | 批量保存 |
 | `submit(formId, params)` | `Promise<WebApiResp<OperatorResult>>` | 单据提交 |
 | `audit(formId, params)` | `Promise<WebApiResp<OperatorResult>>` | 单据审核 |
@@ -263,6 +264,30 @@ if (viewResult.isSuccessfully()) {
     console.log(viewResult.Result.Result);
 } else {
     console.error(viewResult.getErrorMessage());
+}
+```
+
+### 单据下推
+
+```typescript
+import type { PushRequest } from '@rich-rain/k3cloud';
+
+const pushParams: PushRequest = {
+    Numbers: ['XSDD000064'],
+    RuleId: 'SaleOrder-DeliveryNotice',
+    TargetOrgId: '103',
+    IsEnableDefaultRule: false,
+    CustomParams: {
+        FDATE: '2019-01-25'
+    }
+};
+
+const pushResult = await client.push('SAL_SaleOrder', pushParams);
+
+if (pushResult.isSuccessfully()) {
+    console.log('下推成功');
+} else {
+    console.error('下推失败:', pushResult.getErrorMessage());
 }
 ```
 
@@ -430,6 +455,7 @@ console.log(rawResult);
 
 - `save()`
 - `draft()`
+- `push()`
 - `batchSave()`
 - `uploadAttachment()`
 
@@ -438,6 +464,7 @@ console.log(rawResult);
 | 方法 | 默认行为 |
 |------|----------|
 | `save()` / `draft()` | `IsDeleteEntry=true`、`IsVerifyBaseDataField=false`、`IsEntryBatchFill=true`、`ValidateFlag=true`、`NumberSearch=true`、`IsAutoAdjustField=false`、`IgnoreInterationFlag=true`、`IsControlPrecision=false`、`ValidateRepeatJson=false` |
+| `push()` | `IsEnableDefaultRule=false`、`IsDraftWhenSaveFail=false` |
 | `batchSave()` | `NumberSearch=true`、`ValidateFlag=true`、`IsDeleteEntry=true`、`IsEntryBatchFill=true`、`IsVerifyBaseDataField=false`、`IsAutoAdjustField=false`、`IgnoreInterationFlag=true`、`IsControlPrecision=false`、`ValidateRepeatJson=false` |
 | `uploadAttachment()` | `IsLast=true` |
 
