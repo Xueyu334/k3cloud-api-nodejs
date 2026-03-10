@@ -8,13 +8,12 @@ export type K3CloudHttpErrorType = 'network' | 'rate_limit' | 'auth' | 'server' 
 
 /**
  * K3Cloud HTTP 请求异常。
- * 在标准 Error 的基础上补充错误分类和 HTTP 状态码，便于上层做精细化处理。
+ * 在标准 Error 的基础上补充错误分类，便于上层做精细化处理。
  */
 export class K3CloudHttpError extends Error {
     constructor(
         message: string,
         public readonly type: K3CloudHttpErrorType,
-        public readonly status?: number,
         options?: ErrorOptions
     ) {
         super(message, options);
@@ -91,12 +90,12 @@ function normalizeAxiosError(url: string, error: unknown, onAuthError?: (status:
     // 无响应通常表示网络层问题，例如超时、DNS 解析失败、连接被拒绝等。
     if (!error.response) {
         if (error.code === 'ECONNABORTED') {
-            return new K3CloudHttpError(`[网络错误] 请求超时: ${url}`, 'network', undefined, {cause: error});
+            return new K3CloudHttpError(`[网络错误] 请求超时: ${url}`, 'network', {cause: error});
         }
         if (error.code === 'ENOTFOUND' || error.code === 'ECONNREFUSED') {
-            return new K3CloudHttpError(`[网络错误] 无法连接到服务器: ${url}`, 'network', undefined, {cause: error});
+            return new K3CloudHttpError(`[网络错误] 无法连接到服务器: ${url}`, 'network', {cause: error});
         }
-        return new K3CloudHttpError(`[网络错误] ${error.message}`, 'network', undefined, {cause: error});
+        return new K3CloudHttpError(`[网络错误] ${error.message}`, 'network', {cause: error});
     }
 
     const status = error.response.status;
@@ -104,19 +103,19 @@ function normalizeAxiosError(url: string, error: unknown, onAuthError?: (status:
 
     // 按状态码分层归类，便于上层统一处理不同故障场景。
     if (status === 429) {
-        return new K3CloudHttpError('[限流错误] 请求过于频繁，请稍后重试', 'rate_limit', status, {cause: error});
+        return new K3CloudHttpError('[限流错误] 请求过于频繁，请稍后重试', 'rate_limit', {cause: error});
     }
     if (status === 401 || status === 403) {
         onAuthError?.(status);
-        return new K3CloudHttpError(`[认证错误] HTTP ${status}: 会话已过期或无权限访问`, 'auth', status, {cause: error});
+        return new K3CloudHttpError(`[认证错误] HTTP ${status}: 会话已过期或无权限访问`, 'auth', {cause: error});
     }
     if (status >= 500) {
-        return new K3CloudHttpError(`[服务器错误] HTTP ${status}: ${responseData}`, 'server', status, {cause: error});
+        return new K3CloudHttpError(`[服务器错误] HTTP ${status}: ${responseData}`, 'server', {cause: error});
     }
     if (status >= 400) {
-        return new K3CloudHttpError(`[请求错误] HTTP ${status}: ${responseData}`, 'request', status, {cause: error});
+        return new K3CloudHttpError(`[请求错误] HTTP ${status}: ${responseData}`, 'request', {cause: error});
     }
-    return new K3CloudHttpError(`[HTTP错误] HTTP ${status}: ${responseData}`, 'http', status, {cause: error});
+    return new K3CloudHttpError(`[HTTP错误] HTTP ${status}: ${responseData}`, 'http', {cause: error});
 }
 
 /**
