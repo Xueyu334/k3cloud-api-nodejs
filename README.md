@@ -164,6 +164,8 @@ if (saveResult.isSuccessfully()) {
 - `isSuccessfully()`：判断接口是否成功。
 - `getErrorMessage()`：把 `ResponseStatus.Errors` 拼成可读字符串。
 
+对于 `ConvertResult`，最终成功判定也只看 `ResponseStatus.IsSuccess`。`ConvertResponseStatus` 仅保留接口原始返回；`ResponseStatus` 失败则必然失败，成功则必然成功。
+
 ```typescript
 const result = await client.audit('PUR_PurchaseOrder', { Ids: '100001' });
 

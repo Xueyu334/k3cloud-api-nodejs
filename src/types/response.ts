@@ -138,8 +138,6 @@ export interface ResponseStatus {
  * 下推转换响应状态结构
  */
 export interface ConvertResponseStatus extends ResponseStatus {
-    /** 操作是否成功。下推转换接口通常返回字符串值。 */
-    IsSuccess: string;
 }
 
 /**
@@ -161,12 +159,12 @@ export interface OperatorResult extends K3CloudResult {
  */
 export interface ConvertResult extends K3CloudResult {
     /**
-     * 下推转换结果
+     * 下推转换过程状态。仅保留原始返回，最终成功与否统一以 ResponseStatus.IsSuccess 为准。
      */
     ConvertResponseStatus: ConvertResponseStatus;
 
     /**
-     * 保存结果
+     * 最终保存结果。ResponseStatus 失败则必然失败，成功则必然成功。
      */
     ResponseStatus: ResponseStatus;
 }
@@ -243,6 +241,7 @@ export class WebApiResp<T extends K3CloudResult> {
 
     /**
      * 判断操作是否成功
+     * 包括 ConvertResult 在内，统一以最终 ResponseStatus.IsSuccess 为准。
      * @returns true 成功 false 失败
      */
     public isSuccessfully(): boolean {
