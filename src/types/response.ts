@@ -137,8 +137,7 @@ export interface ResponseStatus {
 /**
  * 下推转换响应状态结构
  */
-export interface ConvertResponseStatus extends ResponseStatus {
-}
+export interface ConvertResponseStatus extends ResponseStatus {}
 
 /**
  * 结果基类
@@ -261,15 +260,15 @@ export class WebApiResp<T extends K3CloudResult> {
      */
     public getErrorMessage(): string {
         if (!this.Result || !this.Result.ResponseStatus || !this.Result.ResponseStatus.Errors) {
-            return "";
+            return '';
         }
-        const errorMessages = this.Result.ResponseStatus.Errors
-            .map(e => e.Message)
-            .filter(m => m !== undefined && m !== null && m !== "");
+        const errorMessages = this.Result.ResponseStatus.Errors.map((e) => e.Message).filter(
+            (m) => m !== undefined && m !== null && m !== ''
+        );
 
         if (errorMessages.length === 0) {
-            return "";
+            return '';
         }
-        return `[${errorMessages.join(",")}]`;
+        return `[${errorMessages.join(',')}]`;
     }
 }

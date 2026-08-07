@@ -1,6 +1,6 @@
 import * as crypto from 'crypto';
-import {readFile} from 'node:fs/promises';
-import {basename} from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { basename } from 'node:path';
 import type {
     AttachmentUploadFileParams,
     AttachmentUploadParams,
@@ -26,10 +26,10 @@ import type {
     PushRequest,
     SaveResult,
     SwitchOrgParams,
-    ViewResult
+    ViewResult,
 } from './k3cloudtypes';
-import {WebApiResp} from './k3cloudtypes';
-import {K3CloudHttpError, postJson} from './utils/axios-util';
+import { WebApiResp } from './k3cloudtypes';
+import { K3CloudHttpError, postJson } from './utils/axios-util';
 
 /**
  * K3CloudClient 是一个用于与金蝶云 K3 Cloud 系统进行交互的客户端类。
@@ -39,7 +39,6 @@ import {K3CloudHttpError, postJson} from './utils/axios-util';
  * @author xue yu <xueyuxe@163.com>
  */
 export class K3CloudClient {
-
     private lastSessionCheckAt = 0;
 
     /**
@@ -83,7 +82,6 @@ export class K3CloudClient {
         };
     }
 
-
     /**
      * 获取配置信息
      * @return 返回当前的K3Cloud配置对象
@@ -103,8 +101,8 @@ export class K3CloudClient {
         try {
             const result = await postJson<LoginResult>({
                 url,
-                data: {parameters},
-                timeout: this.config.axiosTimeout ?? 60_000
+                data: { parameters },
+                timeout: this.config.axiosTimeout ?? 60_000,
             });
             if (result.LoginResultType === 1 && result.KDSVCSessionId) {
                 this.sessionId = result.KDSVCSessionId;
@@ -142,17 +140,19 @@ export class K3CloudClient {
      * @returns 查询结果 (List<List<Object>>)
      */
     public async executeBillQuery<T = any>(params: BillQueryParams): Promise<Array<Array<T>>> {
-        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.ExecuteBillQuery";
-        const parameters = [{
-            FormId: params.FormId,
-            FieldKeys: params.FieldKeys,
-            FilterString: params.FilterString ?? "",
-            OrderString: params.OrderString ?? "",
-            TopRowCount: params.TopRowCount ?? 0,
-            StartRow: params.StartRow ?? 0,
-            Limit: params.Limit ?? 0,
-            SubSystemId: params.SubSystemId ?? ""
-        }];
+        const serviceName = 'Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.ExecuteBillQuery';
+        const parameters = [
+            {
+                FormId: params.FormId,
+                FieldKeys: params.FieldKeys,
+                FilterString: params.FilterString ?? '',
+                OrderString: params.OrderString ?? '',
+                TopRowCount: params.TopRowCount ?? 0,
+                StartRow: params.StartRow ?? 0,
+                Limit: params.Limit ?? 0,
+                SubSystemId: params.SubSystemId ?? '',
+            },
+        ];
 
         return this.execute(serviceName, parameters);
     }
@@ -164,11 +164,8 @@ export class K3CloudClient {
      * @returns 查看结果
      */
     public async view<T = any>(formId: string, params: BillViewParams): Promise<WebApiResp<ViewResult<T>>> {
-        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.View";
-        const parameters = [
-            formId,
-            this.safeStringify(params)
-        ];
+        const serviceName = 'Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.View';
+        const parameters = [formId, this.safeStringify(params)];
 
         const data = await this.execute(serviceName, parameters);
         return new WebApiResp<ViewResult<T>>(data.Result);
@@ -181,11 +178,8 @@ export class K3CloudClient {
      * @returns 删除结果
      */
     public async delete(formId: string, params: BillDeleteParams): Promise<WebApiResp<OperatorResult>> {
-        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.Delete";
-        const parameters = [
-            formId,
-            this.safeStringify(params)
-        ];
+        const serviceName = 'Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.Delete';
+        const parameters = [formId, this.safeStringify(params)];
 
         const data = await this.execute(serviceName, parameters);
         return new WebApiResp<OperatorResult>(data.Result);
@@ -198,11 +192,8 @@ export class K3CloudClient {
      * @returns 提交结果
      */
     public async submit(formId: string, params: BillSubmitParams): Promise<WebApiResp<OperatorResult>> {
-        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.Submit";
-        const parameters = [
-            formId,
-            this.safeStringify(params)
-        ];
+        const serviceName = 'Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.Submit';
+        const parameters = [formId, this.safeStringify(params)];
 
         const data = await this.execute(serviceName, parameters);
         return new WebApiResp<OperatorResult>(data.Result);
@@ -215,11 +206,8 @@ export class K3CloudClient {
      * @returns 审核结果
      */
     public async audit(formId: string, params: BillAuditParams): Promise<WebApiResp<OperatorResult>> {
-        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.Audit";
-        const parameters = [
-            formId,
-            this.safeStringify(params)
-        ];
+        const serviceName = 'Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.Audit';
+        const parameters = [formId, this.safeStringify(params)];
 
         const data = await this.execute(serviceName, parameters);
         return new WebApiResp<OperatorResult>(data.Result);
@@ -232,7 +220,7 @@ export class K3CloudClient {
      * @returns 批量保存结果
      */
     public async batchSave(formId: string, params: BillBatchSaveParams): Promise<WebApiResp<BatchSaveResult>> {
-        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.BatchSave";
+        const serviceName = 'Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.BatchSave';
 
         // 处理默认值
         const actualParams: BillBatchSaveParams = {
@@ -245,13 +233,10 @@ export class K3CloudClient {
             IgnoreInterationFlag: true,
             IsControlPrecision: false,
             ValidateRepeatJson: false,
-            ...params
+            ...params,
         };
 
-        const parameters = [
-            formId,
-            this.safeStringify(actualParams)
-        ];
+        const parameters = [formId, this.safeStringify(actualParams)];
 
         const data = await this.execute(serviceName, parameters);
         // 注意：BatchSave 返回的结构中，外层 Result 下面直接是 ResponseStatus 和 NeedReturnData
@@ -266,7 +251,7 @@ export class K3CloudClient {
      * @returns 保存结果
      */
     public async save(formId: string, params: BillSaveParams): Promise<WebApiResp<SaveResult>> {
-        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.Save";
+        const serviceName = 'Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.Save';
 
         // 处理默认值
         const actualParams: BillSaveParams = {
@@ -279,13 +264,10 @@ export class K3CloudClient {
             IgnoreInterationFlag: true,
             IsControlPrecision: false,
             ValidateRepeatJson: false,
-            ...params
+            ...params,
         };
 
-        const parameters = [
-            formId,
-            this.safeStringify(actualParams)
-        ];
+        const parameters = [formId, this.safeStringify(actualParams)];
 
         const data = await this.execute(serviceName, parameters);
         return new WebApiResp<SaveResult>(data.Result);
@@ -298,7 +280,7 @@ export class K3CloudClient {
      * @returns 暂存结果
      */
     public async draft(formId: string, params: BillSaveParams): Promise<WebApiResp<SaveResult>> {
-        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.Draft";
+        const serviceName = 'Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.Draft';
 
         // 处理默认值（与 save 方法保持一致）
         const actualParams: BillSaveParams = {
@@ -311,13 +293,10 @@ export class K3CloudClient {
             IgnoreInterationFlag: true,
             IsControlPrecision: false,
             ValidateRepeatJson: false,
-            ...params
+            ...params,
         };
 
-        const parameters = [
-            formId,
-            this.safeStringify(actualParams)
-        ];
+        const parameters = [formId, this.safeStringify(actualParams)];
 
         const data = await this.execute(serviceName, parameters);
         return new WebApiResp<SaveResult>(data.Result);
@@ -330,18 +309,15 @@ export class K3CloudClient {
      * @returns 下推结果
      */
     public async push(formId: string, params: PushRequest): Promise<WebApiResp<ConvertResult>> {
-        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.Push";
+        const serviceName = 'Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.Push';
 
         const actualParams: PushRequest = {
             IsEnableDefaultRule: false,
             IsDraftWhenSaveFail: false,
-            ...params
+            ...params,
         };
 
-        const parameters = [
-            formId,
-            this.safeStringify(actualParams)
-        ];
+        const parameters = [formId, this.safeStringify(actualParams)];
 
         const data = await this.execute(serviceName, parameters);
         return new WebApiResp<ConvertResult>(data.Result);
@@ -354,11 +330,8 @@ export class K3CloudClient {
      * @returns 反审核结果
      */
     public async unAudit(formId: string, params: BillUnAuditParams): Promise<WebApiResp<OperatorResult>> {
-        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.UnAudit";
-        const parameters = [
-            formId,
-            this.safeStringify(params)
-        ];
+        const serviceName = 'Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.UnAudit';
+        const parameters = [formId, this.safeStringify(params)];
 
         const data = await this.execute(serviceName, parameters);
         return new WebApiResp<OperatorResult>(data.Result);
@@ -371,11 +344,8 @@ export class K3CloudClient {
      * @returns 保存结果
      */
     public async groupSave(formId: string, data: GroupSaveData): Promise<WebApiResp<GroupSaveResult>> {
-        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.GroupSave";
-        const parameters = [
-            formId,
-            this.safeStringify(data)
-        ];
+        const serviceName = 'Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.GroupSave';
+        const parameters = [formId, this.safeStringify(data)];
 
         const result = await this.execute(serviceName, parameters);
         return new WebApiResp<GroupSaveResult>(result.Result);
@@ -387,10 +357,8 @@ export class K3CloudClient {
      * @returns 删除结果
      */
     public async groupDelete(data: GroupDeleteData): Promise<WebApiResp<OperatorResult>> {
-        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.GroupDelete";
-        const parameters = [
-            this.safeStringify(data)
-        ];
+        const serviceName = 'Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.GroupDelete';
+        const parameters = [this.safeStringify(data)];
 
         const result = await this.execute(serviceName, parameters);
         return new WebApiResp<OperatorResult>(result.Result);
@@ -406,14 +374,12 @@ export class K3CloudClient {
      * @returns 上传结果，成功时通常可从 Result.FileId 中拿到文件 Id
      */
     public async uploadAttachment(params: AttachmentUploadParams): Promise<WebApiResp<AttachmentUploadResult>> {
-        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.AttachmentUpLoad";
+        const serviceName = 'Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.AttachmentUpLoad';
         const actualParams: AttachmentUploadParams = {
             IsLast: true,
-            ...params
+            ...params,
         };
-        const parameters = [
-            this.safeStringify(actualParams)
-        ];
+        const parameters = [this.safeStringify(actualParams)];
 
         const result = await this.execute(serviceName, parameters);
         return new WebApiResp<AttachmentUploadResult>(result.Result);
@@ -426,14 +392,16 @@ export class K3CloudClient {
      * @param params 文件路径上传参数
      * @returns 上传结果
      */
-    public async uploadAttachmentByPath(params: AttachmentUploadFileParams): Promise<WebApiResp<AttachmentUploadResult>> {
+    public async uploadAttachmentByPath(
+        params: AttachmentUploadFileParams
+    ): Promise<WebApiResp<AttachmentUploadResult>> {
         const fileBuffer = await readFile(params.filePath);
-        const {filePath, FileName, ...rest} = params;
+        const { filePath, FileName, ...rest } = params;
         const uploadParams: AttachmentUploadParams = {
             ...rest,
             FileName: FileName ?? basename(filePath),
             IsLast: true,
-            SendByte: fileBuffer.toString('base64')
+            SendByte: fileBuffer.toString('base64'),
         };
 
         return this.uploadAttachment(uploadParams);
@@ -445,10 +413,8 @@ export class K3CloudClient {
      * @returns 切换结果
      */
     public async switchOrg(params: SwitchOrgParams): Promise<WebApiResp<OperatorResult>> {
-        const serviceName = "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.SwitchOrg";
-        const parameters = [
-            params
-        ];
+        const serviceName = 'Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.SwitchOrg';
+        const parameters = [params];
 
         const result = await this.execute(serviceName, parameters);
         return new WebApiResp<OperatorResult>(result.Result);
@@ -460,10 +426,9 @@ export class K3CloudClient {
      * @returns 预算平衡结果
      */
     public async queryBudgetBalance(params: BudgetQueryParams): Promise<BudgetBalanceQueryResult> {
-        const serviceName = "Kingdee.K3.FIN.BM.App.Core.WebAPI.BudgetWebAPI.GetBudgetBalance, Kingdee.K3.FIN.BM.App.Core";
-        const parameters = [
-            params
-        ];
+        const serviceName =
+            'Kingdee.K3.FIN.BM.App.Core.WebAPI.BudgetWebAPI.GetBudgetBalance, Kingdee.K3.FIN.BM.App.Core';
+        const parameters = [params];
         return await this.execute(serviceName, parameters);
     }
 
@@ -473,7 +438,7 @@ export class K3CloudClient {
      */
     public buildLoginBySignParams(): any[] {
         const timestamp = Math.floor(Date.now() / 1000).toString();
-        const {acctId, userName, appId, appSec, lcId} = this.config;
+        const { acctId, userName, appId, appSec, lcId } = this.config;
 
         const signArray = [acctId, userName, appId, appSec, timestamp];
         const sign = this.getSha256(signArray);
@@ -486,7 +451,7 @@ export class K3CloudClient {
      * @returns 接口 URL
      */
     public getLoginBySignUrl(): string {
-        return this.getServiceUrl("Kingdee.BOS.WebApi.ServicesStub.AuthService.LoginBySign");
+        return this.getServiceUrl('Kingdee.BOS.WebApi.ServicesStub.AuthService.LoginBySign');
     }
 
     /**
@@ -499,15 +464,14 @@ export class K3CloudClient {
      * @returns 提取出的路径部分，如果提取失败则返回原 URL
      */
     protected getUrlPath(url: string): string {
-        if (url.startsWith("http")) {
+        if (url.startsWith('http')) {
             // 从第 10 个字符开始查找 '/'，跳过协议头 'http://' 或 'https://'
-            const index = url.indexOf("/", 10);
+            const index = url.indexOf('/', 10);
             return index > -1 ? url.substring(index) : url;
         } else {
             return url;
         }
     }
-
 
     /**
      * 安全地将对象转换为JSON字符串
@@ -538,12 +502,11 @@ export class K3CloudClient {
                 FilterString: " FNUMBER='PRE001' ",
                 TopRowCount: 0,
                 StartRow: 0,
-                Limit: 0
+                Limit: 0,
             };
-            const resp = await this.executeRaw(
-                "Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.ExecuteBillQuery",
-                [heartbeat]
-            );
+            const resp = await this.executeRaw('Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.ExecuteBillQuery', [
+                heartbeat,
+            ]);
             // 情况1：正常业务返回 [["CNY"]] 或类似二维数组，认为 session 有效
             if (Array.isArray(resp) && Array.isArray(resp[0]) && typeof resp[0][0] === 'string') {
                 return true;
@@ -558,9 +521,9 @@ export class K3CloudClient {
             return true;
         } catch (e) {
             if (e instanceof K3CloudHttpError && e.type === 'network') {
-                throw new Error('Session 校验网络异常', {cause: e});
+                throw new Error('Session 校验网络异常', { cause: e });
             }
-            throw new Error('Session 校验返回结构异常', {cause: e});
+            throw new Error('Session 校验返回结构异常', { cause: e });
         }
     }
 
@@ -655,12 +618,12 @@ export class K3CloudClient {
         }
         return postJson({
             url,
-            data: {parameters},
+            data: { parameters },
             timeout: this.config.axiosTimeout ?? 60_000,
             headers,
             onAuthError: () => {
                 this.sessionId = null;
-            }
+            },
         });
     }
 
@@ -670,11 +633,11 @@ export class K3CloudClient {
      * @returns 完整 URL
      */
     private getServiceUrl(serviceName: string): string {
-        let url = this.config.serverUrl || "";
-        if (!url.endsWith("/")) {
-            url += "/";
+        let url = this.config.serverUrl || '';
+        if (!url.endsWith('/')) {
+            url += '/';
         }
-        return url + serviceName + ".common.kdsvc";
+        return url + serviceName + '.common.kdsvc';
     }
 
     /**
