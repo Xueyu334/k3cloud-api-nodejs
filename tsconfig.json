@@ -1,46 +1,36 @@
 {
-  // Visit https://aka.ms/tsconfig to read more about this file
+  // 访问 https://aka.ms/tsconfig 了解更多关于该配置文件的信息
   "compilerOptions": {
-    // File Layout
+    // 目录结构与构建输出设置
     "rootDir": "./src",
     "outDir": "./dist",
 
-    // Environment Settings
-    // See also https://aka.ms/tsconfig/module
+    // 运行环境与模块解析设置
     "module": "CommonJS",
     "moduleResolution": "Node",
-    "target": "esnext",
+    "target": "ES2022",
     "types": ["node"],
-    // For nodejs:
-    // "lib": ["esnext"],
-    // "types": ["node"],
-    // and npm install -D @types/node
+    "esModuleInterop": true,
 
-    // Other Outputs
+    // 构建产物设置（包含 SourceMap 及 .d.ts 声明文件）
     "sourceMap": true,
     "declaration": true,
     "declarationMap": true,
 
-    // Stricter Typechecking Options
+    // 严格类型检查扩展选项
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
 
-    // Style Options
-    // "noImplicitReturns": true,
-    // "noImplicitOverride": true,
-    // "noUnusedLocals": true,
-    // "noUnusedParameters": true,
-    // "noFallthroughCasesInSwitch": true,
-    // "noPropertyAccessFromIndexSignature": true,
+    // 代码质量与风格检查选项
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
 
-    // Recommended Options
+    // 推荐的基础检查选项
     "strict": true,
-    "jsx": "react-jsx",
-    "verbatimModuleSyntax": false,
     "isolatedModules": true,
     "noUncheckedSideEffectImports": true,
     "moduleDetection": "force",
-    "skipLibCheck": true,
+    "skipLibCheck": true
   },
   "exclude": [
     "src/demo.ts",
