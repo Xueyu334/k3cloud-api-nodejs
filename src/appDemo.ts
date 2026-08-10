@@ -1,4 +1,4 @@
-import { K3CloudClient } from './index'; // 在实际使用时，这里应该是 import { K3CloudClient } from '@rich-rain/k3cloud';
+import { K3CloudClient } from './index'; // 在实际使用时，这里应该是 import { K3CloudClient } from '@richrain/k3cloud';
 import type { BillQueryParams, BillSaveParams, K3CloudConfig } from './k3cloudtypes';
 
 // ==========================================

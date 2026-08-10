@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is a TypeScript/Node.js SDK for Kingdee K3Cloud WebAPI (`@rich-rain/k3cloud`). It provides a type-safe client for interacting with K3Cloud ERP system, including automatic session management, re-login on expiration, and comprehensive error handling.
+This is a TypeScript/Node.js SDK for Kingdee K3Cloud WebAPI (`@richrain/k3cloud`). It provides a type-safe client for interacting with K3Cloud ERP system, including automatic session management, re-login on expiration, and comprehensive error handling.
 
 ## Development Commands
 

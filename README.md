@@ -1,6 +1,6 @@
-# @rich-rain/k3cloud
+# @richrain/k3cloud
 
-`@rich-rain/k3cloud` 是一个面向 Node.js / TypeScript 的金蝶云星空 (K3Cloud) WebAPI SDK，封装了 `LoginBySign` 登录、Session 管理、常用单据接口、附件上传和完整类型定义。
+`@richrain/k3cloud` 是一个面向 Node.js / TypeScript 的金蝶云星空 (K3Cloud) WebAPI SDK，封装了 `LoginBySign` 登录、Session 管理、常用单据接口、附件上传和完整类型定义。
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue.svg)
 ![Node.js](https://img.shields.io/badge/Node.js-18%2B-43853d.svg)
@@ -23,7 +23,7 @@
 ## 安装
 
 ```bash
-npm install @rich-rain/k3cloud
+npm install @richrain/k3cloud
 ```
 
 如果你的环境通过私有 npm 仓库分发依赖，请先在项目或 CI 中配置好 `.npmrc` 的 registry 和认证，再执行安装命令。
@@ -31,14 +31,14 @@ npm install @rich-rain/k3cloud
 ## 导出内容
 
 ```typescript
-import { K3CloudClient } from '@rich-rain/k3cloud';
+import { K3CloudClient } from '@richrain/k3cloud';
 import type {
     K3CloudConfig,
     BillQueryParams,
     BillSaveParams,
     AttachmentUploadFileParams,
     SwitchOrgParams
-} from '@rich-rain/k3cloud';
+} from '@richrain/k3cloud';
 ```
 
 `src/index.ts` 是稳定导出入口。业务侧应从包根入口导入，不要依赖内部文件路径。
@@ -48,8 +48,8 @@ import type {
 ### 1. 初始化客户端
 
 ```typescript
-import { K3CloudClient } from '@rich-rain/k3cloud';
-import type { K3CloudConfig } from '@rich-rain/k3cloud';
+import { K3CloudClient } from '@richrain/k3cloud';
+import type { K3CloudConfig } from '@richrain/k3cloud';
 
 const config: K3CloudConfig = {
     serverUrl: 'https://your-k3cloud-server/k3cloud/',
@@ -94,7 +94,7 @@ if (loginResult.LoginResultType === 1 && loginResult.KDSVCSessionId) {
 ### 3. 单据查询
 
 ```typescript
-import type { BillQueryParams } from '@rich-rain/k3cloud';
+import type { BillQueryParams } from '@richrain/k3cloud';
 
 const queryParams: BillQueryParams = {
     FormId: 'BD_MATERIAL',
@@ -127,7 +127,7 @@ console.log(materials);
 ### 4. 单据保存
 
 ```typescript
-import type { BillSaveParams } from '@rich-rain/k3cloud';
+import type { BillSaveParams } from '@richrain/k3cloud';
 
 const saveParams: BillSaveParams = {
     Model: {
@@ -251,7 +251,7 @@ SDK 的默认行为如下：
 ### 单据查看
 
 ```typescript
-import type { BillViewParams } from '@rich-rain/k3cloud';
+import type { BillViewParams } from '@richrain/k3cloud';
 
 const viewParams: BillViewParams = {
     Id: '100001',
@@ -270,7 +270,7 @@ if (viewResult.isSuccessfully()) {
 ### 单据下推
 
 ```typescript
-import type { PushRequest } from '@rich-rain/k3cloud';
+import type { PushRequest } from '@richrain/k3cloud';
 
 const pushParams: PushRequest = {
     Numbers: ['XSDD000064'],
@@ -303,7 +303,7 @@ await client.delete('BD_MATERIAL', { Ids: '100001,100002', CreateOrgId: 100 });
 ### 批量保存
 
 ```typescript
-import type { BillBatchSaveParams } from '@rich-rain/k3cloud';
+import type { BillBatchSaveParams } from '@richrain/k3cloud';
 
 const batchSaveParams: BillBatchSaveParams = {
     Model: [
@@ -338,7 +338,7 @@ if (batchResult.isSuccessfully()) {
 ### 分组保存与删除
 
 ```typescript
-import type { GroupDeleteData, GroupSaveData } from '@rich-rain/k3cloud';
+import type { GroupDeleteData, GroupSaveData } from '@richrain/k3cloud';
 
 const groupData: GroupSaveData = {
     GroupFieldKey: 'FMaterialGroup',
@@ -362,7 +362,7 @@ await client.groupDelete(deleteData);
 ### 切换组织上下文
 
 ```typescript
-import type { SwitchOrgParams } from '@rich-rain/k3cloud';
+import type { SwitchOrgParams } from '@richrain/k3cloud';
 
 const switchParams: SwitchOrgParams = {
     OrgNumber: '102'
@@ -402,7 +402,7 @@ if (uploadResult.isSuccessfully()) {
 按本地路径上传：
 
 ```typescript
-import type { AttachmentUploadFileParams } from '@rich-rain/k3cloud';
+import type { AttachmentUploadFileParams } from '@richrain/k3cloud';
 
 const uploadByPathParams: AttachmentUploadFileParams = {
     filePath: 'D:/files/demo.pdf',
@@ -423,7 +423,7 @@ const uploadByPathResult = await client.uploadAttachmentByPath(uploadByPathParam
 ### 预算余额查询
 
 ```typescript
-import type { BudgetQueryParams } from '@rich-rain/k3cloud';
+import type { BudgetQueryParams } from '@richrain/k3cloud';
 
 const budgetParams: BudgetQueryParams = {
     FormID: 'ER_ExpenseReimb',
