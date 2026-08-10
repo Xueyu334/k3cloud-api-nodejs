@@ -1,6 +1,6 @@
 {
     "name": "@richrain/k3cloud",
-    "version": "1.3.0",
+    "version": "1.3.1",
     "description": "Kingdee K3Cloud WebAPI SDK for TypeScript/Node.js with full type definitions and session management.",
     "main": "dist/index.js",
     "types": "dist/index.d.ts",
@@ -25,6 +25,7 @@
         "lint:fix": "eslint \"src/**/*.ts\" --fix",
         "format": "prettier --write \"src/**/*.ts\"",
         "format:check": "prettier --check \"src/**/*.ts\"",
+        "prepublishOnly": "npm run build",
         "test": "echo \"Error: no test specified\" && exit 1"
     },
     "keywords": [
@@ -37,13 +38,18 @@
         "金蝶",
         "星空"
     ],
-    "author": "",
-    "license": "UNLICENSED",
+    "author": "richrain",
+    "license": "MulanPSL-2.0",
     "repository": {
         "type": "git",
         "url": "git+https://github.com/Xueyu334/k3cloud-api-nodejs.git"
     },
+    "homepage": "https://github.com/Xueyu334/k3cloud-api-nodejs#readme",
+    "bugs": {
+        "url": "https://github.com/Xueyu334/k3cloud-api-nodejs/issues"
+    },
     "publishConfig": {
+        "access": "public",
         "registry": "https://registry.npmjs.org/"
     },
     "type": "commonjs",
