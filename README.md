@@ -4,7 +4,7 @@
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue.svg)
 ![Node.js](https://img.shields.io/badge/Node.js-18%2B-43853d.svg)
-![License](https://img.shields.io/badge/license-UNLICENSED-red.svg)
+![License](https://img.shields.io/badge/license-Mulan%20PSL%20v2-blue.svg)
 
 ## 特性
 
@@ -571,6 +571,6 @@ const config = {
 
 ## 许可证
 
-`UNLICENSED`
+本项目采用[木兰宽松许可证第 2 版](./LICENSE)（Mulan PSL v2）开源。
 
-本 SDK 需要有效的 K3Cloud 服务端和授权环境才能正常使用。
+该许可证仅适用于本项目代码；使用本 SDK 连接金蝶云星空时，仍需自行准备有效的 K3Cloud 服务端及相应授权环境。

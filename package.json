@@ -39,6 +39,10 @@
     ],
     "author": "",
     "license": "UNLICENSED",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/Xueyu334/k3cloud-api-nodejs.git"
+    },
     "publishConfig": {
         "registry": "https://registry.npmjs.org/"
     },
