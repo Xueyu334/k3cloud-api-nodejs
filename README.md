@@ -1,6 +1,6 @@
 # @richrain/k3cloud
 
-`@richrain/k3cloud` 是一个面向 Node.js / TypeScript 的金蝶云星空 (K3Cloud) WebAPI SDK，封装了 `LoginBySign` 登录、Session 管理、常用单据接口、附件上传和完整类型定义。
+`@richrain/k3cloud` 是一个面向 Node.js / TypeScript 的金蝶云星空 (K3Cloud) WebAPI SDK，支持 `LoginBySign` 会话认证和逐请求请求头签名认证，并封装了常用单据接口、附件上传和完整类型定义。
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue.svg)
 ![Node.js](https://img.shields.io/badge/Node.js-18%2B-43853d.svg)
@@ -9,8 +9,8 @@
 ## 特性
 
 - 基于 TypeScript，公开 API 带完整类型定义。
-- 支持 `loginBySign()` 签名登录。
-- 自动缓存 `sessionId`，并在会话失效时自动重新登录。
+- `K3CloudClient` 支持 `LoginBySign` 会话登录，自动缓存 `sessionId`，并在会话失效时自动重新登录。
+- `SignedK3CloudClient` 支持逐请求生成认证请求头，无需登录或维护 Session。
 - 内置常用 K3Cloud WebAPI 封装：查询、查看、保存、提交、审核、反审核、删除、分组、组织切换、预算查询、附件上传。
 - 错误按网络、认证、服务器、请求、限流等场景统一归类，便于业务侧处理。
 
@@ -31,7 +31,7 @@ npm install @richrain/k3cloud
 ## 导出内容
 
 ```typescript
-import { K3CloudClient } from '@richrain/k3cloud';
+import { K3CloudClient, SignedK3CloudClient } from '@richrain/k3cloud';
 import type {
     K3CloudConfig,
     BillQueryParams,
@@ -45,7 +45,7 @@ import type {
 
 ## 快速开始
 
-### 1. 初始化客户端
+### 1. 初始化会话客户端
 
 ```typescript
 import { K3CloudClient } from '@richrain/k3cloud';
@@ -91,7 +91,46 @@ if (loginResult.LoginResultType === 1 && loginResult.KDSVCSessionId) {
 - 显式登录适合在应用启动阶段提前暴露配置和鉴权问题。
 - `client.getSessionId()` 可用于读取当前缓存的 SessionId。
 
-### 3. 单据查询
+### 3. 请求头签名认证
+
+如果服务端启用了请求头签名认证，可以改用 `SignedK3CloudClient`：
+
+```typescript
+import { SignedK3CloudClient } from '@richrain/k3cloud';
+import type { K3CloudConfig } from '@richrain/k3cloud';
+
+const config: K3CloudConfig = {
+    serverUrl: 'https://your-k3cloud-server/k3cloud/',
+    acctId: 'your-acct-id',
+    userName: 'Administrator',
+    appId: 'your-complete-app-id',
+    appSec: 'your-app-secret',
+    lcId: 2052,
+    orgNum: '100',
+    axiosTimeout: 60_000
+};
+
+const signedClient = new SignedK3CloudClient(config);
+const rows = await signedClient.executeBillQuery({
+    FormId: 'BD_MATERIAL',
+    FieldKeys: 'FMATERIALID,FNumber,FName',
+    FilterString: '',
+    Limit: 100
+});
+```
+
+说明：
+
+- 每次业务请求都会动态生成 `X-Api-*` 和 `X-Kd-*` 认证头。
+- 签名规则与金蝶 Java SDK 8.2.0 一致，包括请求路径编码、API Secret 解码和 HmacSHA256 签名格式。
+- 不会调用 `LoginBySign`，也不会维护 SessionId 或发送会话心跳。
+- `appId` 应填写金蝶云星空提供的完整应用 ID，不要自行截取下划线前后的内容。
+- `orgNum` 会参与 `X-Kd-Appdata` 的生成；启用多组织时应填写正确的组织编码。
+- 除认证方式外，查询、保存、审核、附件上传等业务方法与 `K3CloudClient` 一致。
+
+下文业务接口示例中的 `client` 默认是前面创建的会话客户端；也可以直接替换为 `signedClient`，业务参数和返回值不变。
+
+### 4. 单据查询
 
 ```typescript
 import type { BillQueryParams } from '@richrain/k3cloud';
@@ -124,7 +163,7 @@ console.log(materials);
 - 每一列的顺序与 `FieldKeys` 中字段顺序一致。
 - 如果你想要对象数组，需要自行做一次映射。
 
-### 4. 单据保存
+### 5. 单据保存
 
 ```typescript
 import type { BillSaveParams } from '@richrain/k3cloud';
@@ -154,7 +193,7 @@ if (saveResult.isSuccessfully()) {
 
 | 方法 | 返回值 | 说明 |
 |------|--------|------|
-| `loginBySign()` | `Promise<LoginResult>` | 原始登录结果 |
+| `K3CloudClient.loginBySign()` | `Promise<LoginResult>` | 原始登录结果 |
 | `executeBillQuery()` | `Promise<Array<Array<T>>>` | 原始二维结果集 |
 | `queryBudgetBalance()` | `Promise<BudgetBalanceQueryResult>` | 预算查询结果 |
 | `view()` / `save()` / `draft()` / `push()` / `batchSave()` / `submit()` / `audit()` / `unAudit()` / `delete()` / `groupSave()` / `groupDelete()` / `uploadAttachment()` / `uploadAttachmentByPath()` / `switchOrg()` | `Promise<WebApiResp<T>>` | 统一包装的业务结果 |
@@ -176,7 +215,7 @@ if (!result.isSuccessfully()) {
 
 ## 会话管理
 
-SDK 的默认行为如下：
+以下行为仅适用于 `K3CloudClient`：
 
 - 当业务接口调用时，如果当前没有 `sessionId`，会自动触发登录。
 - `sessionId` 会缓存在客户端实例内存中。
@@ -185,10 +224,12 @@ SDK 的默认行为如下：
 - 下一次业务请求会自动重新登录。
 - 同一时刻如果有多个请求同时触发登录，SDK 内部会复用同一个登录 Promise，避免重复登录。
 
+`SignedK3CloudClient` 不执行登录、不缓存 SessionId，也不进行会话有效性检查；每次调用业务接口时都会重新生成认证请求头。
+
 组织切换说明：
 
-- `K3CloudConfig` 中存在 `orgNum` 字段，但当前 SDK 不会因为传了 `orgNum` 就自动调用 `switchOrg()`。
-- 如果你的业务依赖组织上下文，请在合适时机显式调用 `client.switchOrg({ OrgNumber: 'xxx' })`。
+- 使用 `K3CloudClient` 时，`orgNum` 不会自动触发组织切换；如果业务依赖组织上下文，请显式调用 `client.switchOrg({ OrgNumber: 'xxx' })`。
+- 使用 `SignedK3CloudClient` 时，`orgNum` 会直接参与每次请求的 `X-Kd-Appdata` 认证数据生成。
 
 ## 配置项
 
@@ -201,21 +242,22 @@ SDK 的默认行为如下：
 | `appId` | `string` | 是 | - | 应用 ID |
 | `appSec` | `string` | 是 | - | 应用密钥 |
 | `lcId` | `number` | 否 | `2052` | 语言 ID，`2052` 为简体中文 |
-| `orgNum` | `string` | 否 | - | 组织编码。当前仅作为配置字段保留，不会自动切换组织 |
-| `sessionCheckIntervalMs` | `number` | 否 | `30000` | 会话有效性检查间隔，单位毫秒 |
+| `orgNum` | `string` | 否 | - | 组织编码。签名客户端会写入认证数据；会话客户端不会据此自动切换组织 |
+| `sessionCheckIntervalMs` | `number` | 否 | `30000` | 会话客户端的有效性检查间隔，单位毫秒；签名客户端不使用 |
 
 ## API 概览
 
 ### 客户端与认证
 
-| 方法 | 返回值 | 说明 |
-|------|--------|------|
-| `new K3CloudClient(config)` | `K3CloudClient` | 创建客户端实例 |
-| `getConfig()` | `K3CloudConfig` | 获取当前客户端配置 |
-| `getSessionId()` | `string \| null` | 获取当前缓存的 SessionId |
-| `loginBySign()` | `Promise<LoginResult>` | 调用签名登录 |
-| `buildLoginBySignParams()` | `any[]` | 构造登录参数，适合调试或排查签名问题 |
-| `getLoginBySignUrl()` | `string` | 获取登录接口完整 URL |
+| 方法 | 适用客户端 | 返回值 | 说明 |
+|------|------------|--------|------|
+| `new K3CloudClient(config)` | - | `K3CloudClient` | 创建 LoginBySign 会话客户端 |
+| `new SignedK3CloudClient(config)` | - | `SignedK3CloudClient` | 创建逐请求请求头签名客户端 |
+| `getConfig()` | 两者 | `K3CloudConfig` | 获取当前客户端配置 |
+| `getSessionId()` | `K3CloudClient` | `string \| null` | 获取当前缓存的 SessionId |
+| `loginBySign()` | `K3CloudClient` | `Promise<LoginResult>` | 调用 LoginBySign 会话登录 |
+| `buildLoginBySignParams()` | `K3CloudClient` | `any[]` | 构造登录参数，适合调试或排查登录签名问题 |
+| `getLoginBySignUrl()` | `K3CloudClient` | `string` | 获取登录接口完整 URL |
 
 ### 常用业务接口
 
@@ -486,7 +528,7 @@ try {
     if (message.startsWith('[网络错误]')) {
         console.error('网络异常，请检查地址、连通性或超时设置');
     } else if (message.startsWith('[认证错误]')) {
-        console.error('认证失败，SDK 会清理旧会话并在后续请求中重新登录');
+        console.error('认证失败，请检查登录会话或请求头签名配置');
     } else if (message.startsWith('[限流错误]')) {
         console.error('请求过于频繁，请稍后重试');
     } else if (message.startsWith('[服务器错误]')) {
@@ -504,7 +546,7 @@ try {
 | 前缀 | 含义 | 常见原因 |
 |------|------|----------|
 | `[网络错误]` | 网络层异常 | 超时、DNS 失败、连接被拒绝 |
-| `[认证错误]` | 认证失败或会话失效 | `401`、`403`、Session 过期 |
+| `[认证错误]` | 认证失败或会话失效 | `401`、`403`、Session 过期、请求头签名无效 |
 | `[限流错误]` | 请求频率过高 | `429` |
 | `[服务器错误]` | 服务器内部异常 | `5xx` |
 | `[请求错误]` | 请求本身不合法 | `4xx` 参数错误 |
@@ -555,7 +597,7 @@ const config = {
 
 ### 是否必须先调用 `loginBySign()`？
 
-不是。大多数业务接口在发现没有可用 Session 时会自动登录。
+不是。`K3CloudClient` 会在没有可用 Session 时自动登录；`SignedK3CloudClient` 使用逐请求请求头签名，完全不需要调用 `loginBySign()`。
 
 ### 为什么 `executeBillQuery()` 返回二维数组？
 
@@ -563,7 +605,7 @@ const config = {
 
 ### 传了 `orgNum` 为什么没有自动切组织？
 
-因为当前 SDK 没有把 `orgNum` 自动绑定到 `switchOrg()`。如果业务依赖组织上下文，请显式调用 `switchOrg()`。
+`K3CloudClient` 不会把 `orgNum` 自动绑定到 `switchOrg()`，需要时请显式调用该方法。`SignedK3CloudClient` 则会把 `orgNum` 写入每次请求的认证数据。
 
 ### 附件上传是否支持分片？
 
