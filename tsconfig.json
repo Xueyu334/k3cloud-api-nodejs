@@ -1,21 +1,16 @@
 {
-  // 访问 https://aka.ms/tsconfig 了解更多关于该配置文件的信息
+  // 类型检查配置；实际构建由 tsdown 负责，见 tsdown.config.ts
   "compilerOptions": {
-    // 目录结构与构建输出设置
+    // 目录结构设置
     "rootDir": "./src",
-    "outDir": "./dist",
 
     // 运行环境与模块解析设置
-    "module": "CommonJS",
-    "moduleResolution": "Node",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
     "target": "ES2022",
     "types": ["node"],
     "esModuleInterop": true,
-
-    // 构建产物设置（包含 SourceMap 及 .d.ts 声明文件）
-    "sourceMap": true,
-    "declaration": true,
-    "declarationMap": true,
+    "noEmit": true,
 
     // 严格类型检查扩展选项
     "noUncheckedIndexedAccess": true,
@@ -35,9 +30,7 @@
   "exclude": [
     "src/demo.ts",
     "src/appDemo.ts",
+    "tsdown.config.ts",
     "dist"
-  ],
-  "ts-node": {
-    "esm": false
-  }
+  ]
 }

@@ -1,8 +1,8 @@
 # @richrain/k3cloud
 
-`@richrain/k3cloud` 是一个面向 Node.js / TypeScript 的金蝶云星空 (K3Cloud) WebAPI SDK，支持 `LoginBySign` 会话认证和逐请求请求头签名认证，并封装了常用单据接口、附件上传和完整类型定义。
+`@richrain/k3cloud` 是一个面向 Node.js / TypeScript 的金蝶云星空 (K3Cloud) WebAPI SDK，支持 `LoginBySign` 会话认证和逐请求请求头签名认证，并封装了常用单据接口、附件上传和完整类型定义。包以纯 ESM 形式发布。
 
-![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue.svg)
+![TypeScript](https://img.shields.io/badge/TypeScript-6.0-blue.svg)
 ![Node.js](https://img.shields.io/badge/Node.js-18%2B-43853d.svg)
 ![License](https://img.shields.io/badge/license-Mulan%20PSL%20v2-blue.svg)
 
@@ -17,8 +17,8 @@
 ## 运行要求
 
 - Node.js 18+
-- TypeScript 5.x
-- 包格式为 CommonJS
+- TypeScript 6.x
+- 包格式为 ESM（`"type": "module"`）
 
 ## 安装
 
@@ -27,6 +27,8 @@ npm install @richrain/k3cloud
 ```
 
 如果你的环境通过私有 npm 仓库分发依赖，请先在项目或 CI 中配置好 `.npmrc` 的 registry 和认证，再执行安装命令。
+
+本包是纯 ESM 包，首版起不再提供 CommonJS 入口。请使用 `import` 加载；CommonJS 项目需要通过动态 `import('@richrain/k3cloud')` 使用。
 
 ## 导出内容
 
@@ -555,14 +557,16 @@ try {
 ## 本地开发脚本
 
 ```bash
-npm run build   # 编译 src 到 dist，并生成 .d.ts
-npm run start   # 运行 src/demo.ts
-npm run dev     # 运行 src/appDemo.ts
-npm test        # 占位脚本，目前会直接返回错误
+npm run build     # tsdown 打包 src/index.ts 到 dist，生成 .js、.d.ts 与 source map
+npm run typecheck # tsc --noEmit 类型检查
+npm run start     # 运行 src/demo.ts
+npm run dev       # 运行 src/appDemo.ts
+npm test          # 占位脚本，目前会直接返回错误
 ```
 
 说明：
 
+- 构建使用 tsdown，产物为单入口 bundle：`dist/index.js` 与 `dist/index.d.ts`。
 - `src/demo.ts` 和 `src/appDemo.ts` 仅用于本地调试示例，不属于发布产物。
 - 正式发布内容来自 `dist/` 目录。
 
@@ -571,7 +575,7 @@ npm test        # 占位脚本，目前会直接返回错误
 发布前建议按以下顺序检查：
 
 1. 更新 `package.json` 中的版本号。
-2. 运行 `npm run build`。
+2. 运行 `npm run typecheck` 与 `npm run build`。
 3. 确认 `dist/` 中的 `.js` 和 `.d.ts` 已更新。
 4. 检查目标 registry 配置是否正确。
 5. 执行 `npm publish`。

@@ -96,7 +96,7 @@ export class SignedK3CloudClient extends K3CloudClient {
      */
     private urlEncode(value: string): string {
         return encodeURIComponent(value)
-            .replace(/[!'()~]/g, character => `%${character.charCodeAt(0).toString(16).toUpperCase()}`)
+            .replace(/[!'()~]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`)
             .replace(/%20/g, '+');
     }
 

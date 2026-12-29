@@ -1,6 +1,6 @@
 # Repository Guidelines
 
-本文件面向在本仓库工作的开发者和 AI 代理。项目是 `@richrain/k3cloud`：金蝶云星空（K3Cloud）WebAPI 的 Node.js / TypeScript SDK，CommonJS 包，要求 Node.js ≥18，使用 TypeScript 5.9，许可证为 MulanPSL-2.0。对外文档见 `README.md`。
+本文件面向在本仓库工作的开发者和 AI 代理。项目是 `@richrain/k3cloud`：金蝶云星空（K3Cloud）WebAPI 的 Node.js / TypeScript SDK，纯 ESM 包（`"type": "module"`），要求 Node.js ≥18，使用 TypeScript 6.0，许可证为 MulanPSL-2.0。对外文档见 `README.md`。
 
 ## 项目结构
 
@@ -9,8 +9,9 @@
 - `src/utils/axios-util.ts`：共享 HTTP 层 `postJson()` 与 `K3CloudHttpError` 错误归类，两个客户端都依赖它。
 - `src/types/{request,response,budget}.ts`：配置、请求、响应（含 `WebApiResp<T>`）和预算类型；`src/k3cloudtypes.ts` 只做统一转出。
 - `src/index.ts`：唯一公共导出入口。
+- `tsdown.config.ts`：tsdown 构建配置（单入口 ESM bundle、类型声明与 source map）；`tsconfig.json` 仅用于 `tsc --noEmit` 类型检查。
 - `src/demo.ts`、`src/appDemo.ts`：本地调试示例，被 `tsconfig.json` 排除，不进入构建或发布。
-- `dist/`：`tsc` 构建产物（`.js`、`.d.ts` 及 source map），不入库，不要手改。
+- `dist/`：`tsdown` 打包产物（`index.js`、`index.d.ts` 及 source map），不入库，不要手改。
 
 ## 常用命令
 
@@ -18,16 +19,17 @@
 
 | 命令 | 用途 |
 |------|------|
-| `npm run build` | `tsc` 编译 `src/` 到 `dist/`，生成 `.js`、`.d.ts`、source map |
+| `npm run build` | `tsdown` 打包 `src/index.ts` 到 `dist/`，生成 `index.js`、`index.d.ts`、source map |
+| `npm run typecheck` | `tsc --noEmit` 类型检查（不产出文件） |
 | `npm run lint` / `npm run lint:fix` | ESLint 检查 / 自动修复（`eslint.config.mjs`） |
 | `npm run format` / `npm run format:check` | Prettier 格式化 / 校验（`.prettierrc`） |
-| `npm run start` | 运行 `src/demo.ts`（ts-node） |
-| `npm run dev` | 运行 `src/appDemo.ts`（ts-node） |
+| `npm run start` | 运行 `src/demo.ts`（tsx） |
+| `npm run dev` | 运行 `src/appDemo.ts`（tsx） |
 | `npm test` | 占位脚本，固定报错退出，不代表有测试覆盖 |
 
 ## 编码规范
 
-- 严格 TypeScript（`strict`、`exactOptionalPropertyTypes`、`noUncheckedIndexedAccess`、`noImplicitReturns`、`noFallthroughCasesInSwitch`），target ES2022。
+- 严格 TypeScript（`strict`、`exactOptionalPropertyTypes`、`noUncheckedIndexedAccess`、`noImplicitReturns`、`noFallthroughCasesInSwitch`），target ES2022，`module` 为 `ESNext`、`moduleResolution` 为 `Bundler`；相对导入省略扩展名，由 tsdown 打包处理。
 - 以 Prettier 为准：4 空格、单引号、分号、120 列宽；提交前保持 `npm run lint` 通过。
 - 导出类/类型用 `PascalCase`，方法与变量用 `camelCase`；API 方法名对齐 K3Cloud 概念（`loginBySign`、`executeBillQuery`、`switchOrg` 等）。
 - 公共 API 显式标注类型；注释和 JSDoc 沿用现有中文风格。
@@ -59,7 +61,7 @@
 
 ## 验证
 
-当前没有自动化测试。改动后至少执行 `npm run build`，并按改动范围执行 `npm run lint`、`npm run format:check`；涉及运行时行为时通过 `src/demo.ts` 或 `src/appDemo.ts` 验证相关流程，无法连接真实 K3Cloud 时明确说明未实测。后续新增测试放 `test/` 或 `src/__tests__/`，命名 `*.test.ts`。
+当前没有自动化测试。改动后至少执行 `npm run typecheck` 与 `npm run build`，并按改动范围执行 `npm run lint`、`npm run format:check`；涉及运行时行为时通过 `src/demo.ts` 或 `src/appDemo.ts` 验证相关流程，无法连接真实 K3Cloud 时明确说明未实测。后续新增测试放 `test/` 或 `src/__tests__/`，命名 `*.test.ts`。
 
 ## 提交与发布
 
