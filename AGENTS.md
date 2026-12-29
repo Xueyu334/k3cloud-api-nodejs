@@ -1,6 +1,6 @@
 # Repository Guidelines
 
-本文件面向在本仓库工作的开发者和 AI 代理。项目是 `@richrain/k3cloud`：金蝶云星空（K3Cloud）WebAPI 的 Node.js / TypeScript SDK，纯 ESM 包（`"type": "module"`），要求 Node.js ≥18，使用 TypeScript 6.0，许可证为 MulanPSL-2.0。对外文档见 `README.md`。
+本文件面向在本仓库工作的开发者和 AI 代理。项目是 `@richrain/k3cloud`：金蝶云星空（K3Cloud）WebAPI 的 Node.js / TypeScript SDK，纯 ESM 包（`"type": "module"`），运行时要求 Node.js ≥22.18.0，本地构建（tsdown）支持 Node.js `^22.18.0 || ^24.11.0 || >=26.0.0`，使用 TypeScript 6.0，许可证为 MulanPSL-2.0。对外文档见 `README.md`。
 
 ## 项目结构
 
@@ -10,7 +10,7 @@
 - `src/types/{request,response,budget}.ts`：配置、请求、响应（含 `WebApiResp<T>`）和预算类型；`src/k3cloudtypes.ts` 只做统一转出。
 - `src/index.ts`：唯一公共导出入口。
 - `tsdown.config.ts`：tsdown 构建配置（单入口 ESM bundle、类型声明与 source map）；`tsconfig.json` 仅用于 `tsc --noEmit` 类型检查。
-- `src/demo.ts`、`src/appDemo.ts`：本地调试示例，被 `tsconfig.json` 排除，不进入构建或发布。
+- `src/appDemo.ts`：本地调试示例，被 `tsconfig.json` 排除，不进入构建或发布。
 - `dist/`：`tsdown` 打包产物（`index.js`、`index.d.ts` 及 source map），不入库，不要手改。
 
 ## 常用命令
@@ -21,9 +21,9 @@
 |------|------|
 | `npm run build` | `tsdown` 打包 `src/index.ts` 到 `dist/`，生成 `index.js`、`index.d.ts`、source map |
 | `npm run typecheck` | `tsc --noEmit` 类型检查（不产出文件） |
+| `npm run check` | `typecheck` + `build`，发布前必跑 |
 | `npm run lint` / `npm run lint:fix` | ESLint 检查 / 自动修复（`eslint.config.mjs`） |
 | `npm run format` / `npm run format:check` | Prettier 格式化 / 校验（`.prettierrc`） |
-| `npm run start` | 运行 `src/demo.ts`（tsx） |
 | `npm run dev` | 运行 `src/appDemo.ts`（tsx） |
 | `npm test` | 占位脚本，固定报错退出，不代表有测试覆盖 |
 
@@ -61,11 +61,11 @@
 
 ## 验证
 
-当前没有自动化测试。改动后至少执行 `npm run typecheck` 与 `npm run build`，并按改动范围执行 `npm run lint`、`npm run format:check`；涉及运行时行为时通过 `src/demo.ts` 或 `src/appDemo.ts` 验证相关流程，无法连接真实 K3Cloud 时明确说明未实测。后续新增测试放 `test/` 或 `src/__tests__/`，命名 `*.test.ts`。
+当前没有自动化测试。改动后至少执行 `npm run check`（类型检查 + 构建），并按改动范围执行 `npm run lint`、`npm run format:check`；涉及运行时行为时通过 `src/appDemo.ts` 验证相关流程，无法连接真实 K3Cloud 时明确说明未实测。后续新增测试放 `test/` 或 `src/__tests__/`，命名 `*.test.ts`。
 
 ## 提交与发布
 
 - 提交使用简短前缀：`feat:`、`fix:`、`docs:`、`chore:`、`refactor:`、`update:`；保持提交聚焦，只包含本次任务改动。
 - PR 需说明 API 或行为变化、`README.md` 更新情况，以及示例用法；涉及序列化或会话/签名行为时单独标注。
-- 发布前：更新版本号 → `npm run build` → 检查 `dist/` 的 `.js`/`.d.ts` → 确认 `publishConfig` 的 registry（当前为 `https://registry.npmjs.org/`）→ `npm publish`（`prepublishOnly` 会自动构建）。
+- 发布前：更新版本号 → `npm run check` → 检查 `dist/` 的 `.js`/`.d.ts` → 确认 `publishConfig` 的 registry（当前为 `https://registry.npmjs.org/`）→ `npm publish`（`prepublishOnly` 会自动执行 `npm run check`）。
 - 发布内容仅限 `package.json` 的 `files` 字段（`dist`），不得包含 demo 源码或缺失的类型文件。

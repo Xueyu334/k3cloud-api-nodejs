@@ -12,21 +12,28 @@
         }
     },
     "engines": {
-        "node": ">=18.0.0"
+        "node": ">=22.18.0"
+    },
+    "devEngines": {
+        "runtime": {
+            "name": "node",
+            "version": "^22.18.0 || ^24.11.0 || >=26.0.0",
+            "onFail": "error"
+        }
     },
     "files": [
         "dist"
     ],
     "scripts": {
-        "start": "tsx src/demo.ts",
         "dev": "tsx src/appDemo.ts",
         "build": "tsdown",
         "typecheck": "tsc --noEmit",
+        "check": "npm run typecheck && npm run build",
         "lint": "eslint \"src/**/*.ts\"",
         "lint:fix": "eslint \"src/**/*.ts\" --fix",
         "format": "prettier --write \"src/**/*.ts\"",
         "format:check": "prettier --check \"src/**/*.ts\"",
-        "prepublishOnly": "npm run build",
+        "prepublishOnly": "npm run check",
         "test": "echo \"Error: no test specified\" && exit 1"
     },
     "keywords": [
@@ -55,7 +62,7 @@
     },
     "type": "module",
     "devDependencies": {
-        "@types/node": "^25.0.3",
+        "@types/node": "^22.20.8",
         "eslint": "^10.8.0",
         "eslint-config-prettier": "^10.1.8",
         "prettier": "^3.9.6",

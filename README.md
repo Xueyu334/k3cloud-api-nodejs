@@ -3,7 +3,7 @@
 `@richrain/k3cloud` 是一个面向 Node.js / TypeScript 的金蝶云星空 (K3Cloud) WebAPI SDK，支持 `LoginBySign` 会话认证和逐请求请求头签名认证，并封装了常用单据接口、附件上传和完整类型定义。包以纯 ESM 形式发布。
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-6.0-blue.svg)
-![Node.js](https://img.shields.io/badge/Node.js-18%2B-43853d.svg)
+![Node.js](https://img.shields.io/badge/Node.js-22%2B-43853d.svg)
 ![License](https://img.shields.io/badge/license-Mulan%20PSL%20v2-blue.svg)
 
 ## 特性
@@ -16,7 +16,8 @@
 
 ## 运行要求
 
-- Node.js 18+
+- Node.js ≥22.18.0（SDK 运行时）
+- 本地构建使用 tsdown，需 Node.js `^22.18.0 || ^24.11.0 || >=26.0.0`
 - TypeScript 6.x
 - 包格式为 ESM（`"type": "module"`）
 
@@ -559,7 +560,7 @@ try {
 ```bash
 npm run build     # tsdown 打包 src/index.ts 到 dist，生成 .js、.d.ts 与 source map
 npm run typecheck # tsc --noEmit 类型检查
-npm run start     # 运行 src/demo.ts
+npm run check     # 类型检查并构建（typecheck + build）
 npm run dev       # 运行 src/appDemo.ts
 npm test          # 占位脚本，目前会直接返回错误
 ```
@@ -567,7 +568,7 @@ npm test          # 占位脚本，目前会直接返回错误
 说明：
 
 - 构建使用 tsdown，产物为单入口 bundle：`dist/index.js` 与 `dist/index.d.ts`。
-- `src/demo.ts` 和 `src/appDemo.ts` 仅用于本地调试示例，不属于发布产物。
+- `src/appDemo.ts` 仅用于本地调试示例，不属于发布产物。
 - 正式发布内容来自 `dist/` 目录。
 
 ## 发布说明
@@ -575,10 +576,10 @@ npm test          # 占位脚本，目前会直接返回错误
 发布前建议按以下顺序检查：
 
 1. 更新 `package.json` 中的版本号。
-2. 运行 `npm run typecheck` 与 `npm run build`。
+2. 运行 `npm run check`（类型检查 + 构建）。
 3. 确认 `dist/` 中的 `.js` 和 `.d.ts` 已更新。
 4. 检查目标 registry 配置是否正确。
-5. 执行 `npm publish`。
+5. 执行 `npm publish`（`prepublishOnly` 会自动执行 `npm run check`）。
 
 ## 安全建议
 
