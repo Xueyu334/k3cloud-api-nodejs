@@ -1,73 +1,69 @@
 # Repository Guidelines
 
-## Project Structure & Module Organization
-`src/` contains the SDK source. `src/k3cloud.ts` implements the main `K3CloudClient`, `src/k3cloudtypes.ts` and `src/types/` hold request/response and domain types, and `src/index.ts` is the public export surface. `src/demo.ts` and `src/appDemo.ts` are local usage examples only; they are excluded from the TypeScript build. Compiled output is generated into `dist/` by `tsc`. Top-level docs live in `README.md`.
+本文件面向在本仓库工作的开发者和 AI 代理。项目是 `@richrain/k3cloud`：金蝶云星空（K3Cloud）WebAPI 的 Node.js / TypeScript SDK，CommonJS 包，要求 Node.js ≥18，使用 TypeScript 5.9，许可证为 MulanPSL-2.0。对外文档见 `README.md`。
 
-## Build, Test, and Development Commands
-Use npm in this repository.
+## 项目结构
 
-- `npm run build`: compile the library from `src/` to `dist/` and emit `.d.ts` files.
-- `npm run start`: run `src/demo.ts` with `ts-node` for a basic SDK example.
-- `npm run dev`: run `src/appDemo.ts` with `ts-node` for alternate local testing.
-- `npm test`: currently a placeholder and exits with an error; do not treat it as real coverage.
+- `src/k3cloud.ts`：核心 `K3CloudClient`，集中登录签名、会话生命周期（自动登录、缓存 `sessionId`、心跳校验、并发登录合并、401/403 清理重登）、HTTP 调用与业务接口。
+- `src/signedK3Cloud.ts`：`SignedK3CloudClient` 继承 `K3CloudClient`，仅替换请求发送与认证头生成，实现逐请求签名，不登录、不维护会话。
+- `src/utils/axios-util.ts`：共享 HTTP 层 `postJson()` 与 `K3CloudHttpError` 错误归类，两个客户端都依赖它。
+- `src/types/{request,response,budget}.ts`：配置、请求、响应（含 `WebApiResp<T>`）和预算类型；`src/k3cloudtypes.ts` 只做统一转出。
+- `src/index.ts`：唯一公共导出入口。
+- `src/demo.ts`、`src/appDemo.ts`：本地调试示例，被 `tsconfig.json` 排除，不进入构建或发布。
+- `dist/`：`tsc` 构建产物（`.js`、`.d.ts` 及 source map），不入库，不要手改。
 
-Run `npm install` before local development if dependencies are missing.
+## 常用命令
 
-## Runtime Requirements
-Develop against a modern Node.js runtime that supports the current toolchain cleanly. Use the project dependencies in `package.json` with TypeScript 5.x and `ts-node`; prefer Node.js 18+ for local development and release validation.
+依赖缺失时先执行 `npm install`。
 
-## Coding Style & Naming Conventions
-This is a strict TypeScript CommonJS package (`strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`). Match the existing style:
+| 命令 | 用途 |
+|------|------|
+| `npm run build` | `tsc` 编译 `src/` 到 `dist/`，生成 `.js`、`.d.ts`、source map |
+| `npm run lint` / `npm run lint:fix` | ESLint 检查 / 自动修复（`eslint.config.mjs`） |
+| `npm run format` / `npm run format:check` | Prettier 格式化 / 校验（`.prettierrc`） |
+| `npm run start` | 运行 `src/demo.ts`（ts-node） |
+| `npm run dev` | 运行 `src/appDemo.ts`（ts-node） |
+| `npm test` | 占位脚本，固定报错退出，不代表有测试覆盖 |
 
-- Use 4-space indentation.
-- Use `PascalCase` for exported types and classes, `camelCase` for methods and variables.
-- Keep API method names aligned with K3Cloud concepts such as `loginBySign`, `executeBillQuery`, and `switchOrg`.
-- Prefer explicit TypeScript types on public APIs and keep `src/index.ts` as the stable export entry.
+## 编码规范
 
-There is no configured ESLint or Prettier, so follow the surrounding file style and keep imports and JSDoc consistent with existing code.
+- 严格 TypeScript（`strict`、`exactOptionalPropertyTypes`、`noUncheckedIndexedAccess`、`noImplicitReturns`、`noFallthroughCasesInSwitch`），target ES2022。
+- 以 Prettier 为准：4 空格、单引号、分号、120 列宽；提交前保持 `npm run lint` 通过。
+- 导出类/类型用 `PascalCase`，方法与变量用 `camelCase`；API 方法名对齐 K3Cloud 概念（`loginBySign`、`executeBillQuery`、`switchOrg` 等）。
+- 公共 API 显式标注类型；注释和 JSDoc 沿用现有中文风格。
+- 不提交真实 `appSec`、账号、账套或 registry 凭据，示例配置通过环境变量注入。
 
-## Public API Surface
-Treat `src/index.ts` as the package contract. Any symbol exported there is part of the public SDK surface and requires extra care:
+## 公共 API 与 SDK 约束
 
-- avoid renaming exported classes, methods, or types without a compatibility plan;
-- update `README.md` examples when exported signatures change;
-- keep request and response typings backward compatible unless making an intentional versioned break.
+- `src/index.ts` 是包契约：优先增量改动；未经兼容方案不要重命名或删除已导出符号，请求与响应类型保持向后兼容。
+- 导出签名或行为变化时，同步更新 `README.md` 的说明、示例与 API 表。
+- 传输、认证、会话和序列化集中在 `src/k3cloud.ts`、`src/signedK3Cloud.ts` 和 `src/utils/axios-util.ts`，不要散落到业务层。
+- 不要把 demo 的示例配置或调试代码带进公共包；`npm run build` 必须持续产出完整、干净的 `.d.ts`。
 
-## Session Management
-Session handling is a core SDK behavior, not an implementation detail. Changes around `loginBySign`, cached `sessionId`, auto-login, or re-login behavior must preserve the current contract: callers should not need to manually manage sessions for normal API use. Document any behavior changes clearly in code comments and `README.md`.
+## 认证与会话不变量
 
-## Error Handling Principles
-Keep error behavior explicit and stable. When modifying request flow, preserve the existing distinction between network, authentication, server, request, and rate-limit (`429`) failures. New logic should surface actionable messages, avoid swallowing upstream context, and keep retry/session recovery behavior predictable.
+`K3CloudClient` 的核心契约是调用方无需手动管理会话：
 
-## SDK Design Constraints
-This repository is a reusable SDK, so changes should prioritize API stability over local convenience.
+- 无 `sessionId` 时自动登录；按 `sessionCheckIntervalMs`（默认 30s）节流心跳校验（`BD_Currency` 查询），失效或校验异常时清空会话并重登；并发登录由 `loginPromise` 合并。
+- HTTP 401/403 由 `postJson` 的 `onAuthError` 清理 `sessionId`，下一次调用自动重登。
+- `orgNum` 不会自动切换组织，需显式调用 `switchOrg()`。
+- `SignedK3CloudClient` 每次请求动态生成 `X-Api-*` / `X-Kd-*` 头，签名规则对齐金蝶 Java SDK 8.2.0；`appId` 内嵌 API Secret 的解码、`orgNum` 写入 `X-Kd-Appdata` 的逻辑不要随意改动。
 
-- Prefer additive changes over breaking changes.
-- Keep transport, session, and serialization logic centralized in `src/k3cloud.ts`.
-- Do not leak demo-only code from `src/demo.ts` or `src/appDemo.ts` into the public package.
-- Preserve generated declaration quality; `npm run build` must continue emitting clean `.d.ts` files.
+修改登录、重登、心跳或签名逻辑时，必须保持调用方无感，并在代码注释和 `README.md` 中说明行为变化。
 
-## Testing Guidelines
-There is no automated test suite yet. Validate changes by:
+## 错误处理
 
-- running `npm run build` to catch type and declaration regressions;
-- exercising the relevant flow through `src/demo.ts` or `src/appDemo.ts`;
-- updating `README.md` examples when public API behavior changes.
+- `postJson()` 将 axios 异常统一转为 `K3CloudHttpError`，按 `network`、`auth`、`server`、`request`、`rate_limit`、`http` 分类，并带 `[网络错误]`、`[认证错误]`、`[服务器错误]`、`[请求错误]`、`[限流错误]`、`[HTTP错误]` 前缀。
+- 保留现有分类边界、`cause` 上游上下文和 401/403/429/5xx 的归类，不要吞异常或静默重试。
+- 业务接口一般返回 `WebApiResp<T>`，用 `isSuccessfully()` / `getErrorMessage()` 判定；`loginBySign()`、`executeBillQuery()`、`queryBudgetBalance()` 返回原始结果，修改时保持该约定。
 
-When adding tests later, place them under a dedicated `test/` or `src/__tests__/` directory and name files `*.test.ts`.
+## 验证
 
-## Commit & Pull Request Guidelines
-Recent history uses short conventional prefixes such as `feat:`, `fix:`, `docs:`, and `update:`. Keep commits focused and descriptive, for example `feat: add switchOrg request typing`.
+当前没有自动化测试。改动后至少执行 `npm run build`，并按改动范围执行 `npm run lint`、`npm run format:check`；涉及运行时行为时通过 `src/demo.ts` 或 `src/appDemo.ts` 验证相关流程，无法连接真实 K3Cloud 时明确说明未实测。后续新增测试放 `test/` 或 `src/__tests__/`，命名 `*.test.ts`。
 
-Pull requests should summarize the API or behavior change, note any README updates, and include example usage when public methods or types change. If a change affects request/response serialization or session handling, call that out explicitly in the PR description.
+## 提交与发布
 
-## Publishing
-This package publishes compiled output from `dist/` and limits published files via the `files` field in `package.json`. Before publishing:
-
-- run `npm run build`;
-- verify `dist/` contains updated `.js` and `.d.ts` output;
-- bump the version in `package.json`;
-- confirm the target registry in `publishConfig`;
-- publish with `npm publish`.
-
-Do not publish demo sources or incomplete type output.
+- 提交使用简短前缀：`feat:`、`fix:`、`docs:`、`chore:`、`refactor:`、`update:`；保持提交聚焦，只包含本次任务改动。
+- PR 需说明 API 或行为变化、`README.md` 更新情况，以及示例用法；涉及序列化或会话/签名行为时单独标注。
+- 发布前：更新版本号 → `npm run build` → 检查 `dist/` 的 `.js`/`.d.ts` → 确认 `publishConfig` 的 registry（当前为 `https://registry.npmjs.org/`）→ `npm publish`（`prepublishOnly` 会自动构建）。
+- 发布内容仅限 `package.json` 的 `files` 字段（`dist`），不得包含 demo 源码或缺失的类型文件。
